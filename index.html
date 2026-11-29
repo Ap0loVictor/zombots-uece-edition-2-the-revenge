@@ -30,6 +30,7 @@
         .ammo-reload-track { height: 2px; margin-top: 8px; background: #ffffff30; opacity: 0; }
         #ammo[data-reloading="true"] .ammo-reload-track { opacity: 1; }
         #ammo-progress { height: 100%; background: #f4d35e; transform: scaleX(0); transform-origin: left; }
+        #ammo-reserve { margin-top: 4px; color: #d9c27a; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
         #ammo-hint { min-height: 12px; margin-top: 6px; color: #f4d35e; font-size: 9px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
         #ammo[data-low="true"] #ammo-count { color: #f4d35e; }
         #health { position: absolute; left: 28px; bottom: 100px; width: 180px; text-shadow: 0 2px 5px #000b; }
@@ -125,6 +126,7 @@
             <div id="ammo-weapon"></div>
             <div class="ammo-numbers"><span id="ammo-count"></span><span class="ammo-divider" aria-hidden="true">/</span><span id="ammo-capacity"></span></div>
             <div class="ammo-reload-track" aria-hidden="true"><div id="ammo-progress"></div></div>
+            <div id="ammo-reserve"></div>
             <div id="ammo-hint"></div>
         </div>
         <div id="objective" hidden role="status"></div>

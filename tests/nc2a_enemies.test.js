@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Level } from '../src/game/level.js';
-import { Game } from '../src/game/game_main.js';
 import { Enemy, ENEMY_TYPES, createEnemy } from '../src/game/enemy.js';
 import { intersectsAABB } from '../src/engine/collision.js';
 
@@ -73,48 +72,4 @@ test('unlockDoors remove o colisor e o visual da porta azul', () => {
     assert.equal(lv.items.includes(item), false);
     assert.equal(lv.locks.length, 0);
     assert.equal(lv.unlockDoors(), 0);                // idempotente
-});
-
-const ui = () => ({ objective: { hidden: true, textContent: '' } });
-const gameWith = (lv, list) => {
-    const g = new Game({}, ui());
-    g.level = lv; g.enemies = list; g.totalEnemies = list.length; g.exitUnlocked = false; g.state = 'playing';
-    return g;
-};
-
-test('a porta azul só abre quando o último inimigo morre', () => {
-    const lv = freshLevel(), all = spawns.map(spawn => createEnemy(spawn, (x, z, y) => lv.groundHeight(x, z, y)));
-    const g = gameWith(lv, [...all]);
-    g.updateObjective();
-    assert.equal(lv.locks.length, 1);
-    assert.equal(g.ui.objective.hidden, false);
-    assert.match(g.ui.objective.textContent, /restam 9 de 9/);
-
-    g.enemies = all.slice(1);                         // um morreu
-    g.updateObjective();
-    assert.equal(lv.locks.length, 1);
-    assert.match(g.ui.objective.textContent, /restam 8 de 9/);
-
-    g.enemies = all.slice(8);                         // falta um
-    g.updateObjective();
-    assert.equal(lv.locks.length, 1);
-
-    g.enemies = [];                                   // todos mortos
-    g.updateObjective();
-    assert.equal(lv.locks.length, 0);
-    assert.equal(g.exitUnlocked, true);
-    assert.match(g.ui.objective.textContent, /liberada/);
-});
-
-test('objetivo fica oculto fora do jogo e não aparece em mapa sem porta trancada', () => {
-    const lv = freshLevel();
-    const g = gameWith(lv, enemies());
-    g.state = 'paused';
-    g.updateObjective();
-    assert.equal(g.ui.objective.hidden, true);
-
-    const plain = gameWith({ colliders: [] }, []);
-    plain.updateObjective();
-    assert.equal(plain.ui.objective.hidden, true);
-    assert.equal(plain.exitUnlocked, false);
 });

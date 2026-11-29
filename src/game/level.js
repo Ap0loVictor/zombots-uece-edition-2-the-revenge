@@ -27,6 +27,8 @@ export class Level {
         this.helmet = data.helmet ?? { x: data.spawn.x, z: data.spawn.z - 2, yaw: 0 };
         this.weaponPickups = data.weaponPickups ?? [];
         this.enemySpawns = data.enemies ?? [];
+        this.spawnPoints = data.spawnPoints ?? {};   // grupos de pontos de nascimento: { grupo: [{ x, z, y? }] }
+        this.buildingRects = Object.fromEntries((data.buildings ?? []).map(b => [b._name, Level.normalizeRect(b.rect)]));
         this.locks = [];      // portas trancadas: { item, collider }; some tudo com unlockDoors()
         this.materials = data.materials ?? {};
         const { width, depth, wallHeight: height, wallThickness: thickness } = data;

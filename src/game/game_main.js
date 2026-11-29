@@ -9,6 +9,8 @@ import { Player } from './player.js';
 import { WeaponSystem } from './weapons.js';
 import { GameAudio } from '../engine/audio.js';
 import { createEnemy } from './enemy.js';
+import { AMMO_RULES, AmmoDrops } from './ammo_drops.js';
+import { PhaseManager } from './phases.js';
 import { OBJLoader } from '../engine/obj_loader.js';
 import { applyLighting } from '../engine/lighting.js';
 import { Helmet } from './helmet.js';
@@ -25,6 +27,7 @@ export class Game {
         this.state = 'loading';
         this.menuCamera = new MenuCamera();
         this.settings = { ...DEFAULT_SETTINGS };
+        this.notice = { text: '', remaining: 0 };   // aviso curto na tela (ver notify)
         this.events = new AbortController();
         this.frame = this.frame.bind(this);
     }
@@ -70,14 +73,16 @@ export class Game {
         this.applySettings();
         this.weapons.onShoot = weapon => this.audio.play(weapon.sound);
         this.weapons.melee.onSwing = weapon => this.audio.play(weapon.sound);
-        // Inimigos e porta de saída vêm do mapa (NC2A): a porta azul só abre quando todos morrerem.
-        this.enemies = level.enemySpawns.map(spawn => createEnemy(spawn, this.groundHeightAt));
-        this.totalEnemies = this.enemies.length;
-        this.exitUnlocked = false;
+        // Munição limitada: pentes guardados + drops dos inimigos. Os inimigos nascem conforme as fases.
+        this.weapons.magazines = AMMO_RULES.startingMagazines;
+        this.ammoDrops = new AmmoDrops(this.gl);
+        this.enemies = [];
         if (level.colliders.some(box => intersectsAABB(this.player.collider, box))) {
             throw new Error('A posição inicial do jogador está dentro de um obstáculo.');
         }
         if (this.state === 'error') return;
+        this.phases = new PhaseManager(this);
+        this.phases.start();   // fase 1: cria os inimigos do NC2A
 
         this.input = new InputHandler(this.canvas, {
             onLockChange: locked => this.setPlaying(locked),
@@ -199,7 +204,12 @@ export class Game {
         this.updatePrompt();
         this.weapons.update(dt, this.input, this.player.camera, { enemies: this.enemies, colliders: this.level.colliders });
         // Mortos deixam de desenhar, perseguir, causar dano e bloquear a movimentação.
+        const defeated = this.enemies.filter(enemy => !enemy.alive);
         this.enemies = this.enemies.filter(enemy => enemy.alive);
+        if (defeated.length && this.phases?.current?.dropsAmmo) this.ammoDrops?.registerKills(defeated);
+        this.phases?.update(dt);
+        if (this.ammoDrops?.update(this.player, this.weapons)) this.notify('+1 pente de munição');
+        this.notice.remaining = Math.max(0, this.notice.remaining - dt);
         this.updateObjective();
         this.updateAmmoHUD();
         const held = this.weapons.showingMelee ? this.weapons.melee.equipped.name : `${this.weapons.selected + 1} · ${this.weapons.equipped.name}`;
@@ -227,19 +237,20 @@ export class Game {
         this.ui.restart?.focus();
     }
 
-    // Objetivo do NC2A: eliminar todos os inimigos para abrir a porta azul da saída.
+    // Cria inimigos a partir de pontos { type, x, y, z } (ver ENEMY_TYPES).
+    spawnEnemies(spawns) {
+        for (const spawn of spawns) this.enemies.push(createEnemy(spawn, this.groundHeightAt));
+    }
+
+    // Aviso curto no centro da tela (usa o mesmo espaço da dica de interação).
+    notify(text, seconds = 3) {
+        this.notice = { text, remaining: seconds };
+    }
+
     updateObjective() {
-        const level = this.level;
-        if (!level?.locks?.length && !this.exitUnlocked) return;   // mapa sem porta trancada
-        if (!this.exitUnlocked && this.enemies.length === 0) {
-            level.unlockDoors();
-            this.exitUnlocked = true;
-        }
         const objective = this.ui.objective;
-        if (!objective) return;
-        objective.textContent = this.exitUnlocked
-            ? 'Saída liberada: a porta azul foi aberta'
-            : `Elimine os inimigos para abrir a porta azul · restam ${this.enemies.length} de ${this.totalEnemies}`;
+        if (!objective || !this.phases) return;
+        objective.textContent = this.phases.objective();
         objective.hidden = this.state !== 'playing';
     }
 
@@ -282,6 +293,7 @@ export class Game {
         let text = '';
         const target = this.interactionTarget;
         if (target) text = target === helmet ? 'E · Pegar o capacete' : `E · Pegar ${this.weapons.weapons[target.index].name}`;
+        else if (this.notice.remaining > 0) text = this.notice.text;
         else if (helmet.state === 'floor') text = 'Algo brilha no chão da sala…';
         else if (helmet.sincePickup < 3.5) text = 'Lanterna do capacete ligada';
         prompt.textContent = text;
@@ -301,9 +313,11 @@ export class Game {
         this.ui.ammo.dataset.reloading = String(this.weapons.reloading);
         this.ui.ammoProgress.style.transform = `scaleX(${this.weapons.reloadProgress})`;
         this.ui.ammo.setAttribute('aria-label', `${weapon.name}: ${weapon.ammo} de ${weapon.magazineSize} munições`);
+        const magazines = this.weapons.magazines;
+        if (this.ui.ammoReserve) this.ui.ammoReserve.textContent = Number.isFinite(magazines) ? `Pentes: ${magazines}` : '';
         this.ui.ammoHint.textContent = this.weapons.reloading
             ? 'Recarregando'
-            : low ? 'R · Recarregar' : '';
+            : low ? (magazines <= 0 ? 'Sem pentes!' : 'R · Recarregar') : '';
     }
 
     render(elapsed) {
@@ -325,6 +339,7 @@ export class Game {
         if (inMenu) return; // sem capacete, corpo, armas ou projéteis de primeira pessoa no menu
         this.helmet.draw(this.programInfo, camera);
         this.weaponPickups.draw(this.programInfo, elapsed);
+        this.ammoDrops.draw(this.programInfo, elapsed);
         this.player.draw(this.programInfo);
         this.weapons.drawProjectiles(this.programInfo);
         // Passagem FPS: armas e braços são desenhados em coordenadas de câmera (u_view = identidade),
@@ -351,6 +366,7 @@ export class Game {
         this.menu?.dispose();
         this.level?.dispose();
         this.helmet?.dispose();
+        this.ammoDrops?.dispose();
         this.player?.mesh.dispose();
         Object.values(this.enemyMeshes ?? {}).forEach(mesh => mesh.dispose());
         this.weapons?.dispose();
