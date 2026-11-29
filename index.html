@@ -43,6 +43,7 @@
         #health-hint { min-height: 14px; margin-top: 7px; font-size: 10px; color: #ffb3ab; }
         #damage-flash { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 100px #ed473c66; }
         #restart { margin-top: 24px; }
+        #objective { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); padding: 8px 16px; border-radius: 6px; background: #0b131bb3; color: #bcd8ff; font: 600 13px system-ui, sans-serif; letter-spacing: .05em; text-shadow: 0 1px 3px #000; white-space: nowrap; }
         #prompt { position: absolute; left: 50%; bottom: 26%; transform: translateX(-50%); padding: 9px 18px; border-radius: 6px; background: #0b131bb3; color: #ffe9a8; font: 600 14px system-ui, sans-serif; letter-spacing: .06em; text-shadow: 0 1px 3px #000; }
         #crosshair { position: fixed; left: 50%; top: 50%; width: 5px; height: 5px; transform: translate(-50%, -50%); background: #fff; border-radius: 50%; box-shadow: 0 0 2px 1px #0008; pointer-events: none; }
 
@@ -126,6 +127,7 @@
             <div class="ammo-reload-track" aria-hidden="true"><div id="ammo-progress"></div></div>
             <div id="ammo-hint"></div>
         </div>
+        <div id="objective" hidden role="status"></div>
         <div id="prompt" hidden role="status"></div>
         <div id="health" hidden role="progressbar" aria-label="Vida do jogador" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
             <span class="health-label">VIDA</span>

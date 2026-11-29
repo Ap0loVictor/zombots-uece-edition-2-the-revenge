@@ -226,18 +226,31 @@ const nc2a = bld('NC2A');
 const walkFrom = (start, keys, frames = 150, extra = {}) => {
     const player = new Player(start, null);
     const held = { isPressed: key => keys.includes(key), getMouseDelta: () => ({ x: 0, y: 0 }), consumePress: () => false };
-    for (let i = 0; i < frames; i++) player.update(held, 1 / 60, level.colliders, ground);
+    const lv = extra.level ?? level;
+    for (let i = 0; i < frames; i++) player.update(held, 1 / 60, lv.colliders, (x, z, y) => lv.groundHeight(x, z, y));
     return player.position;
 };
 const corridorWall = x => nc2a.walls.find(w => w.line[0] === w.line[2] && Math.abs(w.line[0] - x) < 0.05 && w.doors);
 
-test('NC2A: entra pela porta da frente até o corredor, sem atravessar paredes', () => {
+test('NC2A: entra pela porta da frente até o corredor, sem atravessar paredes (porta destrancada)', () => {
     const at = nc2a.walls.find(w => w._name === 'Fachada leste').doors[0].at;
-    const pos = walkFrom({ x: -3, y: 0.15, z: at, yaw: 0 }, ['KeyA'], 200);
+    const unlocked = new Level(gl, data);
+    unlocked.unlockDoors();
+    const pos = walkFrom({ x: -3, y: 0.15, z: at, yaw: 0 }, ['KeyA'], 200, { level: unlocked });
     assert.ok(pos.x < -12.5 && pos.x > -17.3, `x = ${pos.x}`);     // dentro do corredor
     assert.ok(Math.abs(pos.y - 0.15) < 1e-3);                      // térreo (a laje não vira chão)
-    const outside = walkFrom({ x: -3, y: 0.15, z: -20, yaw: 0 }, ['KeyA'], 200);
+    const outside = walkFrom({ x: -3, y: 0.15, z: -20, yaw: 0 }, ['KeyA'], 200, { level: unlocked });
     assert.ok(outside.x > -7.5, `x = ${outside.x}`);               // fachada fecha o resto
+});
+
+test('NC2A: a Entrada principal começa trancada e a porta azul bloqueia a passagem', () => {
+    const at = nc2a.walls.find(w => w._name === 'Fachada leste').doors[0].at;
+    const closed = new Level(gl, data);
+    assert.equal(closed.locks.length, 1);
+    const pos = walkFrom({ x: -3, y: 0.15, z: at, yaw: 0 }, ['KeyA'], 200, { level: closed });
+    assert.ok(pos.x > -7.5, `x = ${pos.x}`);                       // parou na porta
+    const [{ item }] = closed.locks;
+    assert.ok(item.color[2] > item.color[0] && item.color[2] > item.color[1]);   // azul
 });
 
 test('NC2A: portas das salas da esquerda abertas entram; as outras estão fechadas', () => {

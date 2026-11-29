@@ -8,7 +8,7 @@ import { Level } from './level.js';
 import { Player } from './player.js';
 import { WeaponSystem } from './weapons.js';
 import { GameAudio } from '../engine/audio.js';
-import { Enemy } from './enemy.js';
+import { createEnemy } from './enemy.js';
 import { OBJLoader } from '../engine/obj_loader.js';
 import { applyLighting } from '../engine/lighting.js';
 import { Helmet } from './helmet.js';
@@ -70,14 +70,10 @@ export class Game {
         this.applySettings();
         this.weapons.onShoot = weapon => this.audio.play(weapon.sound);
         this.weapons.melee.onSwing = weapon => this.audio.play(weapon.sound);
-        this.enemies = [
-            new Enemy('Zumbi', { x: -6, y: 0, z: -5 }, [0.12, 0.68, 0.22, 1]),
-            new Enemy('Robô', { x: 6, y: 0, z: -5 }, [0.12, 0.38, 0.9, 1]),
-            new Enemy('Zombot', { x: 0, y: 0, z: -7 }, [0.04, 0.04, 0.05, 1]),
-        ];
-        for (const enemy of this.enemies) {
-            enemy.position.y = this.groundHeightAt(enemy.position.x, enemy.position.z, enemy.position.y);
-        }
+        // Inimigos e porta de saída vêm do mapa (NC2A): a porta azul só abre quando todos morrerem.
+        this.enemies = level.enemySpawns.map(spawn => createEnemy(spawn, this.groundHeightAt));
+        this.totalEnemies = this.enemies.length;
+        this.exitUnlocked = false;
         if (level.colliders.some(box => intersectsAABB(this.player.collider, box))) {
             throw new Error('A posição inicial do jogador está dentro de um obstáculo.');
         }
@@ -128,12 +124,14 @@ export class Game {
             this.ui.crosshair.hidden = false;
             this.updateAmmoHUD();
             this.updateHealthHUD();
+            this.updateObjective();
             this.ui.status.textContent = 'EM JOGO';
         } else if (this.state === 'playing') {
             this.state = 'paused';
             if (this.ui.ammo) this.ui.ammo.hidden = true;
             this.ui.crosshair.hidden = true;
             if (this.ui.prompt) this.ui.prompt.hidden = true;
+            if (this.ui.objective) this.ui.objective.hidden = true;
             this.ui.status.textContent = 'PAUSADO';
             this.menu?.open({ paused: true });
             this.updateHealthHUD();
@@ -155,6 +153,7 @@ export class Game {
         this.ui.crosshair.hidden = true;
         if (this.ui.ammo) this.ui.ammo.hidden = true;
         if (this.ui.prompt) this.ui.prompt.hidden = true;
+        if (this.ui.objective) this.ui.objective.hidden = true;
         if (this.ui.restart) this.ui.restart.hidden = this.state !== 'dead';
         this.updateHealthHUD();
     }
@@ -201,6 +200,7 @@ export class Game {
         this.weapons.update(dt, this.input, this.player.camera, { enemies: this.enemies, colliders: this.level.colliders });
         // Mortos deixam de desenhar, perseguir, causar dano e bloquear a movimentação.
         this.enemies = this.enemies.filter(enemy => enemy.alive);
+        this.updateObjective();
         this.updateAmmoHUD();
         const held = this.weapons.showingMelee ? this.weapons.melee.equipped.name : `${this.weapons.selected + 1} · ${this.weapons.equipped.name}`;
         this.ui.status.textContent = `${held} · Q / F: ${this.weapons.melee.equipped.name} · SOM ${this.audio.muted ? 'DESLIGADO' : 'LIGADO'}`;
@@ -225,6 +225,22 @@ export class Game {
         this.showOverlay('Você foi derrotado', 'Sua vida chegou a zero. Tente manter distância dos inimigos e use as armas para abrir caminho.');
         this.ui.status.textContent = 'DERROTADO';
         this.ui.restart?.focus();
+    }
+
+    // Objetivo do NC2A: eliminar todos os inimigos para abrir a porta azul da saída.
+    updateObjective() {
+        const level = this.level;
+        if (!level?.locks?.length && !this.exitUnlocked) return;   // mapa sem porta trancada
+        if (!this.exitUnlocked && this.enemies.length === 0) {
+            level.unlockDoors();
+            this.exitUnlocked = true;
+        }
+        const objective = this.ui.objective;
+        if (!objective) return;
+        objective.textContent = this.exitUnlocked
+            ? 'Saída liberada: a porta azul foi aberta'
+            : `Elimine os inimigos para abrir a porta azul · restam ${this.enemies.length} de ${this.totalEnemies}`;
+        objective.hidden = this.state !== 'playing';
     }
 
     updateHealthHUD() {
