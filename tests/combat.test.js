@@ -15,7 +15,13 @@ const controls = (...keys) => {
     const pressed = new Set(keys);
     return { consumePress: key => pressed.delete(key), isPressed: () => false, getMouseDelta: () => ({ x: 0, y: 0 }) };
 };
-const weapons = () => new WeaponSystem(WEAPON_DEFINITIONS.map(() => ({})), {});
+// Os testes de combate abaixo simulam as armas já recolhidas.
+const weapons = () => {
+    const result = new WeaponSystem(WEAPON_DEFINITIONS.map(() => ({})), {});
+    result.weapons.forEach((_, index) => result.collect(index));
+    result.select(0);
+    return result;
+};
 const wall = (z = -2) => createAABB({ x: 0, y: 1.5, z }, { x: 5, y: 1.5, z: 0.01 });
 const bullet = (damage = 20, x = 0, z = 0) => ({ position: [x, 1.5, z], direction: [0, 0, -1], damage, age: 0, distance: 0 });
 
@@ -195,7 +201,8 @@ const game = () => {
     const g = new Game({}, ui());
     g.player = player(); g.weapons = weapons(); g.enemies = [];
     g.level = { colliders: [] }; g.groundHeightAt = () => 0;
-    g.helmet = { update() {} }; g.audio = { setPlaying() {}, muted: false };
+    g.weaponPickups = { nearest: () => null };
+    g.helmet = { update() {}, canPickup: () => false }; g.audio = { setPlaying() {}, muted: false };
     g.input = { ...controls(), unlock: () => g.setPlaying(false) };
     g.state = 'playing';
     return g;

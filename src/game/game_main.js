@@ -12,6 +12,7 @@ import { Enemy } from './enemy.js';
 import { OBJLoader } from '../engine/obj_loader.js';
 import { applyLighting } from '../engine/lighting.js';
 import { Helmet } from './helmet.js';
+import { WeaponPickups, pickupDistance } from './pickups.js';
 import { GAME_CLEAR_COLOR, MENU_CLEAR_COLOR, VIEWMODEL_AMBIENT, VIEWMODEL_LIGHT_SCALE, gameLighting, menuLighting } from './lighting.js';
 import { MenuCamera } from './menu_camera.js';
 import { MenuController } from './menu.js';
@@ -61,6 +62,7 @@ export class Game {
             OBJLoader.load(this.gl, new URL('../../assets/enemies/zombot/zombot.obj', import.meta.url)),
         ]);
         this.weapons = weapons;
+        this.weaponPickups = new WeaponPickups(level.weaponPickups, weapons, this.groundHeightAt);
         // Projéteis brilham no escuro.
         this.weapons.bulletMesh.emissive = [1, 0.8, 0.35];
         this.enemyMeshes = { Zumbi: zombieMesh, 'Robô': robotMesh, Zombot: zombotMesh };
@@ -194,13 +196,13 @@ export class Game {
         // Ambos os lados recebem os mesmos AABBs, portanto ninguém atravessa o outro.
         this.player.update(this.input, dt, [...this.level.colliders, ...this.enemies.map(enemy => enemy.collider)], this.groundHeightAt);
         if (this.input.consumePress('KeyM')) this.audio.toggleMute();
-        this.helmet.update(dt, this.player, this.input);
+        this.updateInteractions(dt);
         this.updatePrompt();
         this.weapons.update(dt, this.input, this.player.camera, { enemies: this.enemies, colliders: this.level.colliders });
         // Mortos deixam de desenhar, perseguir, causar dano e bloquear a movimentação.
         this.enemies = this.enemies.filter(enemy => enemy.alive);
         this.updateAmmoHUD();
-        const held = this.weapons.showingMelee ? 'MELEE' : `${this.weapons.selected + 1} · ${this.weapons.equipped.name}`;
+        const held = this.weapons.showingMelee ? this.weapons.melee.equipped.name : `${this.weapons.selected + 1} · ${this.weapons.equipped.name}`;
         this.ui.status.textContent = `${held} · Q / F: ${this.weapons.melee.equipped.name} · SOM ${this.audio.muted ? 'DESLIGADO' : 'LIGADO'}`;
         for (const enemy of this.enemies) {
             const obstacles = [
@@ -239,13 +241,32 @@ export class Game {
         if (this.ui.damageFlash) this.ui.damageFlash.hidden = this.state !== 'playing' || !player.blinkHidden;
     }
 
-    // Dica na tela: guia o jogador até o capacete e confirma a lanterna.
+    updateInteractions(dt) {
+        const colliders = this.level.colliders;
+        let target = this.weaponPickups.nearest(this.player, colliders);
+        if (this.helmet.canPickup(this.player, colliders) && (!target ||
+            pickupDistance(this.player, this.helmet.position) <= pickupDistance(this.player, target.position))) {
+            target = this.helmet;
+        }
+        // Uma tecla, um item: capacete e armas compartilham a interação mais próxima.
+        const pressed = this.input.consumePress('KeyE');
+        this.helmet.update(dt, this.player, { consumePress: () => pressed && target === this.helmet }, colliders);
+        this.interactionTarget = target;
+        if (pressed && target) {
+            if (target !== this.helmet) this.weaponPickups.collect(target);
+            this.interactionTarget = null;
+        }
+    }
+
+    // A dica e a tecla E sempre se referem ao mesmo item.
     updatePrompt() {
         const prompt = this.ui.prompt;
         if (!prompt) return;
         const helmet = this.helmet;
         let text = '';
-        if (helmet.state === 'floor') text = helmet.nearby ? 'E · Pegar o capacete' : 'Algo brilha no chão da sala…';
+        const target = this.interactionTarget;
+        if (target) text = target === helmet ? 'E · Pegar o capacete' : `E · Pegar ${this.weapons.weapons[target.index].name}`;
+        else if (helmet.state === 'floor') text = 'Algo brilha no chão da sala…';
         else if (helmet.sincePickup < 3.5) text = 'Lanterna do capacete ligada';
         prompt.textContent = text;
         prompt.hidden = !text || this.state !== 'playing';
@@ -254,6 +275,7 @@ export class Game {
     updateAmmoHUD() {
         if (!this.ui.ammo) return;
         this.ui.ammo.hidden = this.state !== 'playing' || this.weapons.showingMelee;
+        if (this.ui.ammo.hidden) return;
         const weapon = this.weapons.equipped;
         this.ui.ammoWeapon.textContent = weapon.name;
         const low = weapon.ammo <= Math.ceil(weapon.magazineSize * 0.25);
@@ -286,6 +308,7 @@ export class Game {
         for (const enemy of this.enemies) enemy.draw(this.enemyMeshes[enemy.name], this.programInfo, elapsed);
         if (inMenu) return; // sem capacete, corpo, armas ou projéteis de primeira pessoa no menu
         this.helmet.draw(this.programInfo, camera);
+        this.weaponPickups.draw(this.programInfo, elapsed);
         this.player.draw(this.programInfo);
         this.weapons.drawProjectiles(this.programInfo);
         // Passagem FPS: armas e braços são desenhados em coordenadas de câmera (u_view = identidade),

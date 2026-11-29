@@ -5,7 +5,13 @@
   "wallHeight": 3,
   "wallThickness": 0.5,
   "spawn": {"x": -8.6, "y": 3.55, "z": -11.8, "yaw": 0.74},
-    "helmet": {"x": -10.6, "z": -14.0, "yaw": 2.2},
+  "helmet": {"x": -10.6, "z": -14.0, "yaw": 2.2},
+  "weaponPickups": [
+    {"weapon": "pistol", "x": -9.2, "y": 3.55, "z": -14.0, "yaw": 0.5},
+    {"weapon": "shotgun", "x": -14.7, "y": 3.55, "z": -20.0, "yaw": 0.4},
+    {"weapon": "sniper", "x": -9.7, "y": 3.55, "z": -28.95, "yaw": 0},
+    {"weapon": "akm", "x": -15.0, "y": 0.15, "z": -38.0, "yaw": 0.6}
+  ],
   "floorColor": [0.27, 0.55, 0.24, 1],
   "wallColor": [0.4, 0.5, 0.55, 1],
   "materials": {

@@ -10,7 +10,13 @@ import { Matrix4 } from '../src/engine/matrix.js';
 const mesh = () => ({ draw() { this.draws = (this.draws ?? 0) + 1; }, dispose() { this.disposed = true; } });
 const input = (...keys) => { const pressed = new Set(keys); return { consumePress: key => pressed.delete(key) }; };
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, `${a} != ${b}`);
-const system = () => new WeaponSystem(WEAPON_DEFINITIONS.map(() => mesh()), mesh());
+// Os testes de combate abaixo simulam as armas já recolhidas.
+const system = () => {
+    const result = new WeaponSystem(WEAPON_DEFINITIONS.map(() => mesh()), mesh());
+    result.weapons.forEach((_, index) => result.collect(index));
+    result.select(0);
+    return result;
+};
 
 test('assets reais de arma e projétil carregam com materiais e geometria válidos', async () => {
     for (const name of ['arma', 'armapistola', 'armaescopeta', 'armasniper', 'esfera']) {
@@ -56,6 +62,7 @@ test('limites de distância, tempo e quantidade e descarte de buffers', () => {
     const weapons = new WeaponSystem([mesh()], mesh(), [
         { ...WEAPON_DEFINITIONS[0], magazineSize: 2000, shotInterval: 0 },
     ]), camera = new FPSCamera();
+    weapons.collect(0);
     for (let i = 0; i < 1000; i++) weapons.shoot(camera);
     assert.equal(weapons.projectiles.length, weapons.maxProjectiles);
     weapons.update(weapons.maxDistance / weapons.speed, input(), camera);
@@ -268,6 +275,8 @@ test('teclas selecionam apenas uma arma; seleção inválida mantém equipamento
     const definitions = [WEAPON_DEFINITIONS[0], { ...WEAPON_DEFINITIONS[0], key: 'Digit2' }];
     const meshes = [mesh(), mesh()];
     const weapons = new WeaponSystem(meshes, mesh(), definitions);
+    definitions.forEach((_, index) => weapons.collect(index));
+    weapons.select(0);
     weapons.update(0, input('Digit2'), new FPSCamera());
     assert.equal(weapons.selected, 1);
     weapons.select(9);

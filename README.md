@@ -33,7 +33,7 @@ O campus é desenhado no menu com luz de "sol" fraca; ao jogar, a cena escurece 
 | Olhar | Mouse |
 | Correr | Segurar `Shift` enquanto se move |
 | Pular | `Espaço` |
-| Interagir (pegar o capacete) | `E` |
+| Interagir (pegar capacete / armas) | `E` |
 | Selecionar pistola / AKM / escopeta / sniper | `1` / `2` / `3` / `4` |
 | Alternar e equipar soco / katana | `Q` |
 | Executar golpe com o melee equipado | Botão esquerdo do mouse ou `F` |
@@ -238,7 +238,11 @@ A referência atualizada `cg-project3d-uece/assets/` fornece quatro modelos, cop
 
 `src/game/weapons.js` concentra o inventário e as transformações individuais de escala, posição e rotação. Todos apontam originalmente para +X e são girados para −Z. A boca de cada cano tem uma coordenada local própria, transformada para o mundo com a mesma matriz usada no desenho da arma e a orientação da câmera. Somente o slot selecionado é desenhado, em uma passagem FPS após o cenário; os projéteis respeitam a profundidade do mundo.
 
-As teclas 1–4 selecionam pistola, AKM, escopeta e sniper. Os projéteis saem do cano em direção à mira a 40 unidades, viajando a 24 unidades/s. A escopeta lança **oito projéteis por cartucho**, espalhados em um cone de 6° em torno dessa direção; as demais armas lançam um projétil por tiro. A limpeza ocorre ao atingir um corpo sólido, após 3 segundos ou 60 unidades, com limite de 64 projéteis simultâneos e buffers compartilhados. A AKM dispara continuamente enquanto o botão esquerdo estiver pressionado; as outras armas exigem um clique por tiro.
+O personagem começa apenas com **as mãos e a katana**, com o soco equipado. As armas de fogo precisam ser recolhidas com `E` ao se aproximar: a **pistola fica na sala 015 do 2º andar, junto do capacete**, a escopeta no corredor do 2º andar, o sniper no patamar superior da escada e a AKM no corredor térreo do NC2A. Cada coleta equipa a arma, libera seu atalho e remove seu modelo do cenário. A interação escolhe o item mais próximo, sem atravessar paredes ou alcançar outro andar.
+
+Os pontos ficam em `weaponPickups` no JSON do mapa; `y` indica o piso desejado. `src/game/pickups.js` desenha os modelos compartilhados e controla alcance e coleta.
+
+As teclas 1–4 selecionam pistola, AKM, escopeta e sniper **somente após a coleta**. Os projéteis saem do cano em direção à mira a 40 unidades, viajando a 24 unidades/s. A escopeta lança **oito projéteis por cartucho**, espalhados em um cone de 6° em torno dessa direção; as demais armas lançam um projétil por tiro. A limpeza ocorre ao atingir um corpo sólido, após 3 segundos ou 60 unidades, com limite de 64 projéteis simultâneos e buffers compartilhados. A AKM dispara continuamente enquanto o botão esquerdo estiver pressionado; as outras armas exigem um clique por tiro.
 
 | Arma | Munição por pente | Tempo de recarga | Intervalo entre tiros |
 | --- | --- | --- | --- |
@@ -259,11 +263,11 @@ A recarga reutiliza os modelos atuais: a arma inclina suavemente para baixo em 0
 
 O combate mantém os sons de disparos e golpes; ainda não há efeitos sonoros específicos de dano ou morte. Power-ups e vitória não fazem parte desta etapa.
 
-Verificação manual: entre, alterne 1–4, dispare olhando em diferentes direções e durante movimento/salto. Confira alinhamento dos canos, som correspondente, remoção dos projéteis, rajada da AKM ao segurar e interrupção ao soltar, `M`, pausa e retomada. Cliques no menu não devem disparar.
+Verificação manual: entre e confira que 1–4 não liberam armas antes da coleta. Recolha a pistola e o capacete com pressionamentos separados de E, explore o corredor e a escada para recolher as demais armas, alterne 1–4 e dispare olhando em diferentes direções e durante movimento/salto. Confira alinhamento dos canos, som correspondente, remoção dos projéteis, rajada da AKM ao segurar e interrupção ao soltar, `M`, pausa e retomada. Cliques no menu não devem disparar.
 
 ### Soco e katana
 
-O slot melee começa no **soco**. `Q` alterna entre soco e katana e coloca a opção selecionada nas mãos; `1–4` voltam às armas de fogo, preservando a seleção melee. O HUD mostra qual golpe está selecionado.
+O slot melee começa no **soco**. `Q` alterna entre soco e katana e coloca a opção selecionada nas mãos; `1–4` voltam às armas de fogo já recolhidas, preservando a seleção melee. O HUD mostra qual golpe está selecionado.
 
 O **botão esquerdo do mouse** executa um golpe quando soco ou katana estão equipados. `F` também executa um golpe por pressionamento: avanço do punho no soco (0,38 s) ou preparação e corte diagonal na katana (0,62 s). Também funciona como golpe rápido enquanto uma arma de fogo está equipada: ela fica oculta durante a animação e retorna ao terminar. Durante o melee não há disparos; segurar o mouse ou `F` não repete golpes. Trocar com `Q` durante uma animação seleciona o próximo golpe sem modificar o que já começou. Pausar cancela a animação e interrompe seu som.
 
@@ -271,4 +275,4 @@ O **botão esquerdo do mouse** executa um golpe quando soco ou katana estão equ
 
 Os golpes aplicam o dano descrito em **Vida e combate**: a janela ativa do soco vai de 0,10 a 0,18 s, e a da katana de 0,16 a 0,30 s. Trocar a seleção durante um golpe preserva também seu dano e alcance; pausar cancela o golpe sem reaplicar dano na retomada.
 
-Verificação manual: pressione `F` com a pistola, depois `Q` e clique esquerdo para a katana, e `Q` e clique esquerdo para o soco. Confira os modelos em repouso, os dois movimentos e sons; volte para 1–4 e teste o golpe rápido. Experimente `M`, pausa/perda de foco durante o golpe e retomada. Confira que manter o mouse ou `F` pressionado não repete golpes e que clicar durante o melee não cria projéteis. Dispare com cada arma até esvaziar o pente, confira a recarga automática e teste `R` com um pente parcial; troque de arma durante a recarga e verifique a preservação da munição. Na escopeta, observe o espalhamento ao disparar em diferentes direções.
+Verificação manual: recolha a pistola e pressione `F` com ela, depois `Q` e clique esquerdo para a katana, e `Q` e clique esquerdo para o soco. Confira os modelos em repouso, os dois movimentos e sons; volte para 1–4 e teste o golpe rápido. Experimente `M`, pausa/perda de foco durante o golpe e retomada. Confira que manter o mouse ou `F` pressionado não repete golpes e que clicar durante o melee não cria projéteis. Dispare com cada arma até esvaziar o pente, confira a recarga automática e teste `R` com um pente parcial; troque de arma durante a recarga e verifique a preservação da munição. Na escopeta, observe o espalhamento ao disparar em diferentes direções.

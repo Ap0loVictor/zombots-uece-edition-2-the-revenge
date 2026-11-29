@@ -10,7 +10,7 @@ export const CONTROL_GROUPS = [
             { keys: [['Mouse']], action: 'Olhar ao redor (câmera em primeira pessoa)' },
             { keys: [['Shift']], action: 'Correr (segure enquanto anda)' },
             { keys: [['Espaço']], action: 'Pular' },
-            { keys: [['E']], action: 'Interagir (pegar o capacete com a lanterna)' },
+            { keys: [['E']], action: 'Interagir (pegar armas ou o capacete com a lanterna)' },
         ],
     },
     {
@@ -18,10 +18,10 @@ export const CONTROL_GROUPS = [
         controls: [
             { keys: [['Botão esquerdo']], action: 'Atirar ou golpear com o melee equipado (com a AKM, segure para disparar em rajada)' },
             { keys: [['R']], action: 'Recarregar a arma (automático ao esvaziar o pente)' },
-            { keys: [['1']], action: 'Equipar a pistola' },
-            { keys: [['2']], action: 'Equipar a AKM' },
-            { keys: [['3']], action: 'Equipar a escopeta' },
-            { keys: [['4']], action: 'Equipar o sniper' },
+            { keys: [['1']], action: 'Equipar a pistola após recolher' },
+            { keys: [['2']], action: 'Equipar a AKM após recolher' },
+            { keys: [['3']], action: 'Equipar a escopeta após recolher' },
+            { keys: [['4']], action: 'Equipar o sniper após recolher' },
             { keys: [['Q']], action: 'Alternar entre soco e katana' },
             { keys: [['F']], action: 'Golpe corpo a corpo com o soco ou a katana selecionados' },
         ],
@@ -37,6 +37,7 @@ export const CONTROL_GROUPS = [
 ];
 
 export const CONTROL_TIPS = [
+    'Você começa com as mãos e a katana. Use E para recolher armas pelo NC2A; a pistola está na sala do capacete.',
     'O jogo é escuro: encontre o capacete caído na sala e pegue-o para ter uma lanterna sobre a cabeça.',
     'Olhe para baixo para ver o corpo e as botas do personagem.',
     'Inimigos causam dano ao encostar. Enquanto seu personagem pisca, você tem proteção temporária para se afastar.',

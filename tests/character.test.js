@@ -103,6 +103,7 @@ test('mãos acompanham a pose de recarga das armas e braços continuam com geome
     const weapons = new WeaponSystem(WEAPON_DEFINITIONS.map(() => ({})), {});
     arms.mesh.draw = () => assert.ok(Matrix4.normalMatrix(arms.mesh.modelMatrix).every(Number.isFinite));
     for (let index = 0; index < 4; index++) {
+        weapons.collect(index);
         weapons.select(index);
         const weapon = weapons.equipped;
         weapon.ammo--;
