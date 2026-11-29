@@ -3,29 +3,30 @@ import { OBJLoader } from '../engine/obj_loader.js';
 import { MeleeSystem } from './melee.js';
 import { MeleeView } from './melee_view.js';
 import { FirstPersonArms } from './character_model.js';
+import { firstImpact } from './combat.js';
 
 // Os assets apontam para +X; pegadas ficam em coordenadas locais da arma.
 export const WEAPON_DEFINITIONS = [
-    { name: 'Pistola', file: 'armapistola.obj', key: 'Digit1', sound: 'pistola',
-        magazineSize: 12, reloadDuration: 1.4, shotInterval: 0.22,
+    { id: 'pistol', name: 'Pistola', file: 'armapistola.obj', key: 'Digit1', sound: 'pistola',
+        magazineSize: 12, reloadDuration: 1.4, shotInterval: 0.22, damage: 20,
         offset: [0.10, -0.27, -0.64], scale: 0.075, yaw: Math.PI / 2,
         grips: [{ side: 1, point: [2.25, -.10, 1.75], pitch: -.18 },
             { side: -1, point: [2.40, -.25, .40], roll: -.2, pitch: -.18 }],
         muzzle: [6.624849, 1.65, 1.487161] },
-    { name: 'AKM', file: 'arma.obj', key: 'Digit2', sound: 'akm', automatic: true, shotInterval: 8 / 60,
-        magazineSize: 30, reloadDuration: 2.2,
+    { id: 'akm', name: 'AKM', file: 'arma.obj', key: 'Digit2', sound: 'akm', automatic: true, shotInterval: 8 / 60,
+        magazineSize: 30, reloadDuration: 2.2, damage: 25,
         offset: [0.12, -0.31, -0.85], scale: 0.055, yaw: Math.PI / 2,
         grips: [{ side: 1, point: [-3.15, -.40, 1.85], pitch: -.25 },
             { side: -1, point: [2.55, .65, 1.45], roll: -1.25 }],
         muzzle: [12.403117, 1.596228, 1.723988] },
-    { name: 'Escopeta', file: 'armaescopeta.obj', key: 'Digit3', sound: 'escopeta',
-        magazineSize: 8, reloadDuration: 2.6, shotInterval: 0.85, pellets: 8, spread: Math.PI / 30,
+    { id: 'shotgun', name: 'Escopeta', file: 'armaescopeta.obj', key: 'Digit3', sound: 'escopeta',
+        magazineSize: 8, reloadDuration: 2.6, shotInterval: 0.85, damage: 14, pellets: 8, spread: Math.PI / 30,
         offset: [0.12, -0.31, -0.85], scale: 0.055, yaw: Math.PI / 2,
         grips: [{ side: 1, point: [-3.15, -.40, 1.85], pitch: -.25 },
             { side: -1, point: [2.60, .65, 1.45], roll: -1.25 }],
         muzzle: [13.861917, 1.788772, 1.764079] },
-    { name: 'Sniper', file: 'armasniper.obj', key: 'Digit4', sound: 'sniper',
-        magazineSize: 5, reloadDuration: 2.8, shotInterval: 1.2,
+    { id: 'sniper', name: 'Sniper', file: 'armasniper.obj', key: 'Digit4', sound: 'sniper',
+        magazineSize: 5, reloadDuration: 2.8, shotInterval: 1.2, damage: 120,
         offset: [0.16, -0.32, -0.82], scale: 0.05, yaw: Math.PI / 2,
         grips: [{ side: 1, point: [-3.15, -.10, 1.85], pitch: -.25 },
             { side: -1, point: [2.65, .45, 1.45], roll: -1.25 }],
@@ -58,10 +59,10 @@ export class WeaponSystem {
     constructor(meshes, bulletMesh, definitions = WEAPON_DEFINITIONS, melee = new MeleeSystem(), arms = null) {
         this.arms = arms;
         this.melee = melee;
-        this.meleeEquipped = false;
+        this.meleeEquipped = true;
         this.weapons = definitions.map((definition, index) => ({
             ...definition, mesh: meshes[index],
-            ammo: definition.magazineSize, cooldown: 0,
+            owned: false, ammo: definition.magazineSize, cooldown: 0,
             localMatrix: Matrix4.multiply(Matrix4.translation(...definition.offset),
                 Matrix4.multiply(Matrix4.rotationY(definition.yaw),
                     Matrix4.scaling(definition.scale, definition.scale, definition.scale))),
@@ -79,7 +80,7 @@ export class WeaponSystem {
     }
 
     get equipped() { return this.weapons[this.selected]; }
-    get showingMelee() { return this.meleeEquipped || this.melee.attacking; }
+    get showingMelee() { return this.meleeEquipped || !this.equipped?.owned || this.melee.attacking; }
     get reloading() { return this.reloadRemaining > 0; }
     get reloadProgress() {
         return this.reloading ? 1 - this.reloadRemaining / this.equipped.reloadDuration : 0;
@@ -100,11 +101,19 @@ export class WeaponSystem {
     }
 
     select(index) {
-        if (Number.isInteger(index) && index >= 0 && index < this.weapons.length) {
+        if (Number.isInteger(index) && this.weapons[index]?.owned) {
             if (index !== this.selected) this.reloadRemaining = 0;
             this.selected = index;
             this.meleeEquipped = false;
         }
+    }
+
+    collect(index) {
+        const weapon = this.weapons[index];
+        if (!Number.isInteger(index) || !weapon || weapon.owned) return false;
+        weapon.owned = true;
+        this.select(index);
+        return true;
     }
 
     reload() {
@@ -112,7 +121,7 @@ export class WeaponSystem {
         this.reloadRemaining = this.equipped.reloadDuration;
     }
 
-    shoot(camera) {
+    shoot(camera, { enemies = [], colliders = [] } = {}) {
         const weapon = this.equipped;
         if (this.showingMelee || this.reloading || weapon.cooldown > 1e-9) return false;
         if (weapon.ammo === 0) {
@@ -136,14 +145,23 @@ export class WeaponSystem {
         const up = cross(right, forward);
         const count = weapon.pellets ?? 1;
         const phase = count > 1 ? Math.random() * Math.PI * 2 : 0;
+        // O cano visual pode atravessar uma parede ou um inimigo muito próximo.
+        // Resolve esse trecho antes de criar as balas, evitando disparos através deles.
+        const muzzleImpact = firstImpact(camera.position,
+            { x: position[0], y: position[1], z: position[2] }, enemies, colliders, 0.055);
         for (let i = 0; i < count; i++) {
+            if (muzzleImpact) {
+                muzzleImpact.enemy?.takeDamage(weapon.damage);
+                continue;
+            }
             const radius = Math.tan(weapon.spread ?? 0) * Math.sqrt(i / Math.max(1, count - 1));
             const angle = phase + i * Math.PI * (3 - Math.sqrt(5));
             const direction = forward.map((value, axis) => value + radius *
                 (Math.cos(angle) * right[axis] + Math.sin(angle) * up[axis]));
             const magnitude = Math.hypot(...direction);
             if (this.projectiles.length >= this.maxProjectiles) this.projectiles.shift();
-            this.projectiles.push({ position: [...position], direction: direction.map(value => value / magnitude), age: 0, distance: 0 });
+            this.projectiles.push({ position: [...position], direction: direction.map(value => value / magnitude),
+                damage: weapon.damage, age: 0, distance: 0 });
         }
         weapon.ammo--;
         // Preserva a fração do intervalo para manter a cadência em diferentes FPS.
@@ -153,7 +171,7 @@ export class WeaponSystem {
         return true;
     }
 
-    update(dt, input, camera) {
+    update(dt, input, camera, combat = {}) {
         this.frameDelta = dt;
         for (const weapon of this.weapons) {
             weapon.cooldown = weapon.cooldown > 0 ? weapon.cooldown - dt : 0;
@@ -165,13 +183,8 @@ export class WeaponSystem {
                 this.equipped.ammo = this.equipped.magazineSize;
             }
         }
-        this.melee.update(dt);
-        for (const projectile of this.projectiles) {
-            projectile.age += dt;
-            projectile.distance += this.speed * dt;
-            projectile.position = projectile.position.map((value, axis) => value + projectile.direction[axis] * this.speed * dt);
-        }
-        this.projectiles = this.projectiles.filter(p => p.age < this.lifetime && p.distance < this.maxDistance);
+        this.melee.update(dt, camera, combat);
+        this.updateProjectiles(dt, combat);
         this.weapons.forEach((weapon, index) => {
             if (input.consumePress(weapon.key)) this.select(index);
         });
@@ -190,7 +203,25 @@ export class WeaponSystem {
         // Consome o clique mesmo durante o melee para não dispará-lo ao terminar.
         if (this.showingMelee) return;
         const held = input.isPressed?.('MouseLeft') ?? false;
-        if (clicked || (this.equipped.automatic && held)) this.shoot(camera);
+        if (clicked || (this.equipped.automatic && held)) this.shoot(camera, combat);
+    }
+
+    updateProjectiles(dt, { enemies = [], colliders = [] } = {}) {
+        this.projectiles = this.projectiles.filter(projectile => {
+            const travelTime = Math.min(dt, Math.max(0, this.lifetime - projectile.age));
+            const distance = Math.min(this.speed * travelTime, Math.max(0, this.maxDistance - projectile.distance));
+            const next = projectile.position.map((value, axis) => value + projectile.direction[axis] * distance);
+            const point = array => ({ x: array[0], y: array[1], z: array[2] });
+            const impact = firstImpact(point(projectile.position), point(next), enemies, colliders, 0.055);
+            if (impact) {
+                impact.enemy?.takeDamage(projectile.damage);
+                return false;
+            }
+            projectile.position = next;
+            projectile.age += dt;
+            projectile.distance += distance;
+            return projectile.age < this.lifetime && projectile.distance < this.maxDistance;
+        });
     }
 
     drawProjectiles(programInfo) {

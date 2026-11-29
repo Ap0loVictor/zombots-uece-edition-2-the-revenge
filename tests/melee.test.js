@@ -9,7 +9,13 @@ import { Matrix4 } from '../src/engine/matrix.js';
 
 const mesh = () => ({ draw() { this.drawn = true; }, dispose() {} });
 const input = (...keys) => { const pressed = new Set(keys); return { consumePress: key => pressed.delete(key) }; };
-const system = () => new WeaponSystem(WEAPON_DEFINITIONS.map(mesh), mesh());
+// Os testes de combate abaixo simulam as armas já recolhidas.
+const system = () => {
+    const result = new WeaponSystem(WEAPON_DEFINITIONS.map(mesh), mesh());
+    result.weapons.forEach((_, index) => result.collect(index));
+    result.select(0);
+    return result;
+};
 const camera = new FPSCamera();
 
 test('clique esquerdo golpeia com soco/katana equipados sem disparar nem repetir ao segurar', () => {

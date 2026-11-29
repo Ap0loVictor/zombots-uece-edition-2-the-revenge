@@ -1,5 +1,6 @@
 import { Matrix4 } from '../engine/matrix.js';
 import { Mesh } from '../engine/mesh.js';
+import { canReachPickup } from './pickups.js';
 import { OMNI_INNER_COS, OMNI_OUTER_COS, lerp, lerpVector, normalize, transformDirection, transformPoint } from '../engine/lighting.js';
 
 // Capacete com lanterna embutida. Começa jogado no chão (a luz dele é uma lâmpada fraca e instável
@@ -10,7 +11,6 @@ const rad = degrees => degrees * Math.PI / 180;
 const smooth = t => t * t * (3 - 2 * t);
 
 export const ATTENUATION = [1, 0.07, 0.025];
-const REACH = 1.4;               // distância para pegar o capacete
 const FLIGHT_TIME = 0.55;        // s do chão até a cabeça
 const REST_HEIGHT = 0.165;       // altura do centro da cúpula com o capacete de lado
 const REST_TILT = 1.2;           // rad: capacete tombado de lado
@@ -51,11 +51,14 @@ export class Helmet {
 
     // ---------- lógica ----------
 
-    update(dt, player, input) {
+    canPickup(player, colliders = []) {
+        return this.state === 'floor' && canReachPickup(player, this.position, colliders);
+    }
+
+    update(dt, player, input, colliders = []) {
         const pressed = input.consumePress?.('KeyE') ?? false;   // sempre consome: não acumula pressionamentos
         if (this.state === 'floor') {
-            const dx = player.position.x - this.position.x, dz = player.position.z - this.position.z;
-            this.nearby = Math.hypot(dx, dz) < REACH && Math.abs(player.position.y - this.position.y) < 1.5;
+            this.nearby = this.canPickup(player, colliders);
             if (this.nearby && pressed) {
                 this.state = 'flying';
                 this.t = 0;

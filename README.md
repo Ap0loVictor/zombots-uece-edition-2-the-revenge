@@ -33,7 +33,7 @@ O campus é desenhado no menu com luz de "sol" fraca; ao jogar, a cena escurece 
 | Olhar | Mouse |
 | Correr | Segurar `Shift` enquanto se move |
 | Pular | `Espaço` |
-| Interagir (pegar o capacete) | `E` |
+| Interagir (pegar capacete / armas) | `E` |
 | Selecionar pistola / AKM / escopeta / sniper | `1` / `2` / `3` / `4` |
 | Alternar e equipar soco / katana | `Q` |
 | Executar golpe com o melee equipado | Botão esquerdo do mouse ou `F` |
@@ -75,7 +75,8 @@ zombots-uece-edition-2-the-revenge/
 │       ├── game_main.js     # Inicialização, estados, atualização e renderização
 │       ├── player.js        # Posição, movimento, corpo, colisão e vínculo da câmera
 │       ├── character_model.js # Corpo, braços e luvas facetados compartilhados
-│       ├── enemy.js         # Inimigos visuais: zumbi, robô e Zombot
+│       ├── enemy.js         # Perseguição, vida e colisão de zumbi, robô e Zombot
+│       ├── combat.js        # Regras de contato, impactos e alcance melee
 │       ├── helmet.js        # Capacete com lanterna: pickup, voo até a cabeça e luz móvel
 │       ├── lighting.js      # Predefinições de iluminação (jogo escuro e menu)
 │       └── level.js         # Geometria e colisores derivados dos dados do mapa
@@ -209,7 +210,26 @@ Para conferir a integração no navegador:
 
 ## Limites desta versão
 
-O protótipo inclui três inimigos: zumbi, robô e Zombot, modelos OBJ texturizados. Eles perseguem o jogador e possuem colisores AABB contra o jogador, paredes, obstáculos e outros inimigos. Eles param antes do contato e não possuem dano, vida ou golpes nesta etapa. Falhas de carregamento ou de WebGL são exibidas na tela; em caso de perda do contexto gráfico, recarregue a página.
+O protótipo inclui três inimigos: zumbi, robô e Zombot, modelos OBJ texturizados. Eles perseguem o jogador e possuem colisores AABB contra o jogador, paredes, obstáculos e outros inimigos. Eles avançam até encostar no jogador para causar dano. Falhas de carregamento ou de WebGL são exibidas na tela; em caso de perda do contexto gráfico, recarregue a página.
+
+### Vida e combate
+
+Jogador e os três inimigos começam com **100 de vida**. A vida do jogador aparece no canto inferior esquerdo, com número e barra; abaixo de 30% a indicação fica vermelha. O contato entre as faces das hitboxes causa **15 de dano**, seguido de **1,2 s de invulnerabilidade**, compartilhado entre todos os inimigos. Durante a proteção, o corpo e as mãos/arma piscam e aparece uma borda vermelha discreta. Estar apenas perto de um inimigo não causa dano. A pausa congela a proteção e oculta o efeito.
+
+| Ataque | Dano por acerto | Acertos para derrotar um inimigo de 100 HP |
+| --- | --- | --- |
+| Sniper | 120 | 1 |
+| Escopeta (12) | 14 por projétil; até 112 com os 8 | 8 projéteis (um cartucho se todos acertarem) |
+| AKM | 25 | 4 |
+| Pistola | 20 | 5 |
+| Soco | 35 | 3 |
+| Katana | 60 | 2 |
+
+O espalhamento reduz o dano efetivo da escopeta à distância: só os projéteis que acertam descontam vida. A sniper tem o maior dano por acerto e por disparo; a AKM compensa o dano menor com a cadência automática. Soco e katana oferecem dano alto ao custo de se aproximar: alcance de 1,3 e 2,1 unidades, respectivamente. A katana cobre um arco maior e pode atingir vários inimigos, uma vez por alvo em cada golpe. Não há durabilidade das armas: os valores acima são o dano que elas causam.
+
+Tiros usam varredura do segmento percorrido contra as hitboxes, impedindo que atravessem paredes finas ou inimigos entre frames. Cada projétil para no primeiro corpo sólido, inclusive quando o cano visual atravessa uma parede muito próxima. Golpes só acertam durante a parte ativa da animação, à frente da câmera, respeitando alcance, altura e paredes. Inimigos atingidos ficam brevemente avermelhados; ao zerar a vida, desaparecem e deixam de bloquear ou causar dano. Ao morrer, o jogador vê a tela de derrota e pode usar **Jogar novamente**, que recarrega a página e reinicia a arena. Não há ondas ou progressão nesta etapa.
+
+Verificação manual: deixe um inimigo encostar, confira a perda de 15 HP e tente permanecer em contato com dois deles durante a proteção. Pause enquanto pisca e retome. Teste cada arma contra um inimigo e através de uma parede; compare a escopeta de perto e de longe. Execute soco/katana de frente e de costas, e confira que um golpe não causa dano repetido durante a animação. Deixe a vida chegar a zero e reinicie pelo botão de derrota.
 
 
 ### Armas e projéteis
@@ -218,7 +238,11 @@ A referência atualizada `cg-project3d-uece/assets/` fornece quatro modelos, cop
 
 `src/game/weapons.js` concentra o inventário e as transformações individuais de escala, posição e rotação. Todos apontam originalmente para +X e são girados para −Z. A boca de cada cano tem uma coordenada local própria, transformada para o mundo com a mesma matriz usada no desenho da arma e a orientação da câmera. Somente o slot selecionado é desenhado, em uma passagem FPS após o cenário; os projéteis respeitam a profundidade do mundo.
 
-As teclas 1–4 selecionam pistola, AKM, escopeta e sniper. Os projéteis saem do cano em direção à mira a 40 unidades, viajando a 24 unidades/s. A escopeta lança **oito projéteis por cartucho**, espalhados em um cone de 6° em torno dessa direção; as demais armas lançam um projétil por tiro. A limpeza ocorre após 3 segundos ou 60 unidades, com limite de 64 projéteis simultâneos e buffers compartilhados. A AKM dispara continuamente enquanto o botão esquerdo estiver pressionado; as outras armas exigem um clique por tiro. Não há dano ou colisões de projéteis.
+O personagem começa apenas com **as mãos e a katana**, com o soco equipado. As armas de fogo precisam ser recolhidas com `E` ao se aproximar: a **pistola fica na sala 015 do 2º andar, junto do capacete**, a escopeta no corredor do 2º andar, o sniper no patamar superior da escada e a AKM no corredor térreo do NC2A. Cada coleta equipa a arma, libera seu atalho e remove seu modelo do cenário. A interação escolhe o item mais próximo, sem atravessar paredes ou alcançar outro andar.
+
+Os pontos ficam em `weaponPickups` no JSON do mapa; `y` indica o piso desejado. `src/game/pickups.js` desenha os modelos compartilhados e controla alcance e coleta.
+
+As teclas 1–4 selecionam pistola, AKM, escopeta e sniper **somente após a coleta**. Os projéteis saem do cano em direção à mira a 40 unidades, viajando a 24 unidades/s. A escopeta lança **oito projéteis por cartucho**, espalhados em um cone de 6° em torno dessa direção; as demais armas lançam um projétil por tiro. A limpeza ocorre ao atingir um corpo sólido, após 3 segundos ou 60 unidades, com limite de 64 projéteis simultâneos e buffers compartilhados. A AKM dispara continuamente enquanto o botão esquerdo estiver pressionado; as outras armas exigem um clique por tiro.
 
 | Arma | Munição por pente | Tempo de recarga | Intervalo entre tiros |
 | --- | --- | --- | --- |
@@ -237,18 +261,18 @@ A recarga reutiliza os modelos atuais: a arma inclina suavemente para baixo em 0
 
 `assets/audio/soco.wav` e `katana.wav` são efeitos originais sintetizados de deslocamento de ar, com ressonância metálica na katana. Podem ser regenerados com `python3 scripts/generate_melee_audio.py`, sem dependências externas. Os arquivos prontos já acompanham o jogo.
 
-Áudios de dano, morte, power-up, vitória e derrota não foram associados a eventos porque essas mecânicas não existem nesta versão.
+O combate mantém os sons de disparos e golpes; ainda não há efeitos sonoros específicos de dano ou morte. Power-ups e vitória não fazem parte desta etapa.
 
-Verificação manual: entre, alterne 1–4, dispare olhando em diferentes direções e durante movimento/salto. Confira alinhamento dos canos, som correspondente, remoção dos projéteis, rajada da AKM ao segurar e interrupção ao soltar, `M`, pausa e retomada. Cliques no menu não devem disparar.
+Verificação manual: entre e confira que 1–4 não liberam armas antes da coleta. Recolha a pistola e o capacete com pressionamentos separados de E, explore o corredor e a escada para recolher as demais armas, alterne 1–4 e dispare olhando em diferentes direções e durante movimento/salto. Confira alinhamento dos canos, som correspondente, remoção dos projéteis, rajada da AKM ao segurar e interrupção ao soltar, `M`, pausa e retomada. Cliques no menu não devem disparar.
 
 ### Soco e katana
 
-O slot melee começa no **soco**. `Q` alterna entre soco e katana e coloca a opção selecionada nas mãos; `1–4` voltam às armas de fogo, preservando a seleção melee. O HUD mostra qual golpe está selecionado.
+O slot melee começa no **soco**. `Q` alterna entre soco e katana e coloca a opção selecionada nas mãos; `1–4` voltam às armas de fogo já recolhidas, preservando a seleção melee. O HUD mostra qual golpe está selecionado.
 
 O **botão esquerdo do mouse** executa um golpe quando soco ou katana estão equipados. `F` também executa um golpe por pressionamento: avanço do punho no soco (0,38 s) ou preparação e corte diagonal na katana (0,62 s). Também funciona como golpe rápido enquanto uma arma de fogo está equipada: ela fica oculta durante a animação e retorna ao terminar. Durante o melee não há disparos; segurar o mouse ou `F` não repete golpes. Trocar com `Q` durante uma animação seleciona o próximo golpe sem modificar o que já começou. Pausar cancela a animação e interrompe seu som.
 
 `src/game/melee.js` controla seleção e tempo dos golpes; `src/game/melee_view.js` utiliza os braços e mãos de `character_model.js` e constrói a katana com guarda, cabo e lâmina curva facetada. As malhas usam cores sólidas, iluminação e a mesma passagem FPS das armas de fogo. Os buffers são compartilhados entre quadros e liberados com o restante das armas.
 
-Esta etapa é somente visual e sonora: **não implementa hitboxes, detecção de acerto ou dano**. Os inimigos mantêm o comportamento existente, mesmo ao receber golpes visualmente.
+Os golpes aplicam o dano descrito em **Vida e combate**: a janela ativa do soco vai de 0,10 a 0,18 s, e a da katana de 0,16 a 0,30 s. Trocar a seleção durante um golpe preserva também seu dano e alcance; pausar cancela o golpe sem reaplicar dano na retomada.
 
-Verificação manual: pressione `F` com a pistola, depois `Q` e clique esquerdo para a katana, e `Q` e clique esquerdo para o soco. Confira os modelos em repouso, os dois movimentos e sons; volte para 1–4 e teste o golpe rápido. Experimente `M`, pausa/perda de foco durante o golpe e retomada. Confira que manter o mouse ou `F` pressionado não repete golpes e que clicar durante o melee não cria projéteis. Dispare com cada arma até esvaziar o pente, confira a recarga automática e teste `R` com um pente parcial; troque de arma durante a recarga e verifique a preservação da munição. Na escopeta, observe o espalhamento ao disparar em diferentes direções.
+Verificação manual: recolha a pistola e pressione `F` com ela, depois `Q` e clique esquerdo para a katana, e `Q` e clique esquerdo para o soco. Confira os modelos em repouso, os dois movimentos e sons; volte para 1–4 e teste o golpe rápido. Experimente `M`, pausa/perda de foco durante o golpe e retomada. Confira que manter o mouse ou `F` pressionado não repete golpes e que clicar durante o melee não cria projéteis. Dispare com cada arma até esvaziar o pente, confira a recarga automática e teste `R` com um pente parcial; troque de arma durante a recarga e verifique a preservação da munição. Na escopeta, observe o espalhamento ao disparar em diferentes direções.
