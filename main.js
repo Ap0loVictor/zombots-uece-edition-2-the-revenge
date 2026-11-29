@@ -16,6 +16,12 @@ const game = new Game(document.getElementById('game-canvas'), {
     ammoProgress: document.getElementById('ammo-progress'),
     prompt: document.getElementById('prompt'),
     ammoHint: document.getElementById('ammo-hint'),
+    health: document.getElementById('health'),
+    healthCount: document.getElementById('health-count'),
+    healthBar: document.getElementById('health-bar'),
+    healthHint: document.getElementById('health-hint'),
+    damageFlash: document.getElementById('damage-flash'),
+    restart: document.getElementById('restart'),
 });
 
 game.init().catch(error => game.fail(error));

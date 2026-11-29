@@ -56,7 +56,7 @@ export const Shaders = {
         varying vec2 v_uv;
 
         void main() {
-            vec4 base = u_useVertexColors ? v_color : u_color;
+            vec4 base = u_useVertexColors ? v_color * u_color : u_color;
             if (u_useTexture) base *= texture2D(u_texture, v_uv);
 
             vec3 N = normalize(v_normal);

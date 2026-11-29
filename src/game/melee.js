@@ -1,9 +1,12 @@
+import { meleeHits } from './combat.js';
+
 export const MELEE_DEFINITIONS = [
-    { name: 'Soco', sound: 'soco', duration: 0.38 },
-    { name: 'Katana', sound: 'katana', duration: 0.62 },
+    { name: 'Soco', sound: 'soco', duration: 0.38, damage: 35, range: 1.3,
+        halfAngle: Math.PI / 6, hitStart: 0.10, hitEnd: 0.18 },
+    { name: 'Katana', sound: 'katana', duration: 0.62, damage: 60, range: 2.1,
+        halfAngle: Math.PI / 3, hitStart: 0.16, hitEnd: 0.30 },
 ];
 
-// Apenas apresentação: colisões, hitboxes e dano ficam para uma etapa futura.
 export class MeleeSystem {
     constructor(view = null) {
         this.view = view;
@@ -22,14 +25,24 @@ export class MeleeSystem {
     swing() {
         if (this.attacking) return;
         // Trocar a seleção durante o golpe não troca sua animação nem seu som.
-        this.attack = { index: this.selected, elapsed: 0 };
+        this.attack = { index: this.selected, elapsed: 0, hitTargets: new Set() };
         this.onSwing(this.equipped);
     }
 
-    update(dt) {
+    update(dt, camera, { enemies = [], colliders = [] } = {}) {
         if (!this.attack) return;
+        const previous = this.attack.elapsed;
         this.attack.elapsed += dt;
-        if (this.attack.elapsed + 1e-9 >= MELEE_DEFINITIONS[this.attack.index].duration) this.attack = null;
+        const weapon = MELEE_DEFINITIONS[this.attack.index];
+        // Interseção de intervalos também captura um frame que atravessa toda a janela do golpe.
+        if (camera && dt > 0 && previous <= weapon.hitEnd && this.attack.elapsed >= weapon.hitStart) {
+            for (const enemy of meleeHits(camera, weapon, enemies, colliders)) {
+                if (this.attack.hitTargets.has(enemy)) continue;
+                enemy.takeDamage(weapon.damage);
+                this.attack.hitTargets.add(enemy);
+            }
+        }
+        if (this.attack.elapsed + 1e-9 >= weapon.duration) this.attack = null;
     }
 
     cancel() { this.attack = null; }

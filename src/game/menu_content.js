@@ -39,6 +39,8 @@ export const CONTROL_GROUPS = [
 export const CONTROL_TIPS = [
     'O jogo é escuro: encontre o capacete caído na sala e pegue-o para ter uma lanterna sobre a cabeça.',
     'Olhe para baixo para ver o corpo e as botas do personagem.',
+    'Inimigos causam dano ao encostar. Enquanto seu personagem pisca, você tem proteção temporária para se afastar.',
+    'A escopeta é mais eficaz de perto; a katana alcança mais longe que o soco. Paredes bloqueiam tiros e golpes.',
     'Ao clicar em Jogar, o navegador captura o mouse. Use Esc para soltá-lo.',
 ];
 

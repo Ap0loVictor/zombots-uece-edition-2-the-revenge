@@ -1,11 +1,15 @@
 import { Matrix4 } from '../engine/matrix.js';
 import { FPSCamera } from '../engine/camera.js';
 import { createAABB, moveAABB } from '../engine/collision.js';
+import { MAX_HEALTH, INVULNERABILITY_DURATION } from './combat.js';
 
 export class Player {
     constructor(spawn, mesh) {
         this.position = { x: spawn.x, y: spawn.y, z: spawn.z };
         this.mesh = mesh;
+        this.maxHealth = MAX_HEALTH;
+        this.health = this.maxHealth;
+        this.invulnerabilityRemaining = 0;
         this.camera = new FPSCamera();
         this.camera.yaw = spawn.yaw ?? 0;
         this.eyeHeight = 1.6;
@@ -25,8 +29,23 @@ export class Player {
         return createAABB({ ...this.position, y: this.position.y + this.halfSize.y }, this.halfSize);
     }
 
+    get alive() { return this.health > 0; }
+    get invulnerable() { return this.invulnerabilityRemaining > 1e-9; }
+    get blinkHidden() {
+        return this.invulnerable && Math.floor((INVULNERABILITY_DURATION - this.invulnerabilityRemaining) / 0.12) % 2 === 0;
+    }
+
+    takeDamage(damage) {
+        if (!this.alive || this.invulnerable || !Number.isFinite(damage) || damage <= 0) return false;
+        this.health = Math.max(0, this.health - damage);
+        this.invulnerabilityRemaining = this.alive ? INVULNERABILITY_DURATION : 0;
+        return true;
+    }
+
     // groundHeightAt(x, z, y) devolve a altura do chão no ponto para quem está na altura y.
     update(input, dt, colliders, groundHeightAt = () => 0) {
+        if (!this.alive) return;
+        this.invulnerabilityRemaining = Math.max(0, this.invulnerabilityRemaining - dt);
         const previous = { ...this.position };
         this.camera.look(input.getMouseDelta());
         const forward = Number(input.isPressed('KeyW') || input.isPressed('ArrowUp')) -
@@ -90,6 +109,7 @@ export class Player {
     }
 
     draw(programInfo) {
+        if (!this.alive || this.blinkHidden) return;
         this.mesh.modelMatrix = Matrix4.multiply(
             Matrix4.translation(this.position.x, this.position.y, this.position.z),
             Matrix4.rotationY(this.camera.yaw));

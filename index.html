@@ -32,6 +32,17 @@
         #ammo-progress { height: 100%; background: #f4d35e; transform: scaleX(0); transform-origin: left; }
         #ammo-hint { min-height: 12px; margin-top: 6px; color: #f4d35e; font-size: 9px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
         #ammo[data-low="true"] #ammo-count { color: #f4d35e; }
+        #health { position: absolute; left: 28px; bottom: 100px; width: 180px; text-shadow: 0 2px 5px #000b; }
+        .health-label { font-size: 10px; letter-spacing: .18em; }
+        #health-count { display: block; margin: 4px 0 8px; font: 700 28px ui-monospace, monospace; }
+        .health-track { height: 5px; background: #ffffff30; }
+        #health-bar { height: 100%; background: #8de4af; transform-origin: left; transition: transform .12s linear; }
+        #health[data-low="true"] #health-bar { background: #ff675c; }
+        #health[data-low="true"] #health-count { color: #ff8b80; }
+        #health[data-invulnerable="true"] .health-label { color: #ffb3ab; }
+        #health-hint { min-height: 14px; margin-top: 7px; font-size: 10px; color: #ffb3ab; }
+        #damage-flash { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 100px #ed473c66; }
+        #restart { margin-top: 24px; }
         #prompt { position: absolute; left: 50%; bottom: 26%; transform: translateX(-50%); padding: 9px 18px; border-radius: 6px; background: #0b131bb3; color: #ffe9a8; font: 600 14px system-ui, sans-serif; letter-spacing: .06em; text-shadow: 0 1px 3px #000; }
         #crosshair { position: fixed; left: 50%; top: 50%; width: 5px; height: 5px; transform: translate(-50%, -50%); background: #fff; border-radius: 50%; box-shadow: 0 0 2px 1px #0008; pointer-events: none; }
 
@@ -46,7 +57,7 @@
         .eyebrow { margin: 0 0 14px; font: 11px ui-monospace, monospace; letter-spacing: .13em; color: #ff8b80; }
         h1 { margin: 0 0 14px; font-size: clamp(24px, 4vw, 32px); letter-spacing: -.04em; }
 
-        /* Erro fatal */
+        /* Derrota e erro fatal */
         #overlay { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; padding: 24px; background: #0b131bd9; }
         .panel { width: min(100%, 430px); padding: 32px; background: #18232ef2; border: 1px solid #60717e66; border-radius: 12px; box-shadow: 0 20px 80px #0005; }
         #overlay-description { color: #c2cdd6; font-size: 14px; line-height: 1.65; margin: 0; }
@@ -116,9 +127,16 @@
             <div id="ammo-hint"></div>
         </div>
         <div id="prompt" hidden role="status"></div>
+        <div id="health" hidden role="progressbar" aria-label="Vida do jogador" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <span class="health-label">VIDA</span>
+            <span id="health-count">100 / 100</span>
+            <div class="health-track" aria-hidden="true"><div id="health-bar"></div></div>
+            <div id="health-hint"></div>
+        </div>
         <p class="controls" id="hud-hints">WASD / setas · mover &nbsp; Mouse · olhar &nbsp; Shift · correr &nbsp; Espaço · pular &nbsp; 1–4 · armas de fogo &nbsp; Q · soco / katana &nbsp; F · golpe rápido &nbsp; M · som &nbsp; Botão esquerdo · disparar / golpear &nbsp; R · recarregar &nbsp; E · interagir &nbsp; P / Esc · pausar</p>
     </div>
     <div id="crosshair" hidden aria-hidden="true"></div>
+    <div id="damage-flash" hidden aria-hidden="true"></div>
 
     <main id="main-menu">
         <section class="menu-view" data-view="home" aria-labelledby="menu-title">
@@ -190,6 +208,7 @@
             <p class="eyebrow">ZOMBOTS</p>
             <h1 id="overlay-title">Erro</h1>
             <p id="overlay-description"></p>
+            <button id="restart" type="button" hidden>Jogar novamente</button>
         </div>
     </section>
     <noscript>Ative o JavaScript para iniciar o protótipo Zombots.</noscript>

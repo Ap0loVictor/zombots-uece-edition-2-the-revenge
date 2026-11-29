@@ -3,6 +3,7 @@ import { Shaders } from '../engine/shaders.js';
 import { PlayerBody } from './character_model.js';
 import { InputHandler } from '../engine/input.js';
 import { intersectsAABB } from '../engine/collision.js';
+import { applyContactDamage } from './combat.js';
 import { Level } from './level.js';
 import { Player } from './player.js';
 import { WeaponSystem } from './weapons.js';
@@ -94,6 +95,7 @@ export class Game {
             },
         });
         const options = { signal: this.events.signal };
+        this.ui.restart?.addEventListener('click', () => window.location.reload(), options);
         this.state = 'ready';
         // Menu principal: o campus é desenhado ao fundo (câmera em órbita) até o jogador clicar em Jogar.
         this.menu.setLoading(false);
@@ -110,9 +112,9 @@ export class Game {
     }
 
     setPlaying(playing) {
-        this.audio?.setPlaying(playing && this.state !== 'error');
+        this.audio?.setPlaying(playing && this.state !== 'error' && this.state !== 'dead');
         if (!playing) this.weapons?.melee.cancel();
-        if (this.state === 'error') {
+        if (this.state === 'error' || this.state === 'dead') {
             if (playing) this.input?.unlock();
             return;
         }
@@ -123,6 +125,7 @@ export class Game {
             this.ui.hud.hidden = false;
             this.ui.crosshair.hidden = false;
             this.updateAmmoHUD();
+            this.updateHealthHUD();
             this.ui.status.textContent = 'EM JOGO';
         } else if (this.state === 'playing') {
             this.state = 'paused';
@@ -131,6 +134,7 @@ export class Game {
             if (this.ui.prompt) this.ui.prompt.hidden = true;
             this.ui.status.textContent = 'PAUSADO';
             this.menu?.open({ paused: true });
+            this.updateHealthHUD();
         }
     }
 
@@ -139,7 +143,7 @@ export class Game {
         this.setPlaying(false);
     }
 
-    // Tela de erro fatal (o menu e a pausa usam MenuController).
+    // Tela de derrota ou erro fatal (o menu e a pausa usam MenuController).
     showOverlay(title, description) {
         this.ui.title.textContent = title;
         this.ui.description.textContent = description;
@@ -148,6 +152,9 @@ export class Game {
         this.ui.overlay.hidden = false;
         this.ui.crosshair.hidden = true;
         if (this.ui.ammo) this.ui.ammo.hidden = true;
+        if (this.ui.prompt) this.ui.prompt.hidden = true;
+        if (this.ui.restart) this.ui.restart.hidden = this.state !== 'dead';
+        this.updateHealthHUD();
     }
 
     updateSettings(settings) {
@@ -183,12 +190,15 @@ export class Game {
     }
 
     update(dt) {
+        if (!this.player.alive) return;
         // Ambos os lados recebem os mesmos AABBs, portanto ninguém atravessa o outro.
         this.player.update(this.input, dt, [...this.level.colliders, ...this.enemies.map(enemy => enemy.collider)], this.groundHeightAt);
         if (this.input.consumePress('KeyM')) this.audio.toggleMute();
         this.helmet.update(dt, this.player, this.input);
         this.updatePrompt();
-        this.weapons.update(dt, this.input, this.player.camera);
+        this.weapons.update(dt, this.input, this.player.camera, { enemies: this.enemies, colliders: this.level.colliders });
+        // Mortos deixam de desenhar, perseguir, causar dano e bloquear a movimentação.
+        this.enemies = this.enemies.filter(enemy => enemy.alive);
         this.updateAmmoHUD();
         const held = this.weapons.showingMelee ? 'MELEE' : `${this.weapons.selected + 1} · ${this.weapons.equipped.name}`;
         this.ui.status.textContent = `${held} · Q / F: ${this.weapons.melee.equipped.name} · SOM ${this.audio.muted ? 'DESLIGADO' : 'LIGADO'}`;
@@ -200,6 +210,33 @@ export class Game {
             ];
             enemy.update(dt, this.player.position, obstacles, this.groundHeightAt);
         }
+        applyContactDamage(this.player, this.enemies);
+        this.updateHealthHUD();
+        if (!this.player.alive) this.die();
+    }
+
+    die() {
+        this.state = 'dead';
+        this.audio?.setPlaying(false);
+        this.weapons.melee.cancel();
+        this.input?.unlock();
+        this.showOverlay('Você foi derrotado', 'Sua vida chegou a zero. Tente manter distância dos inimigos e use as armas para abrir caminho.');
+        this.ui.status.textContent = 'DERROTADO';
+        this.ui.restart?.focus();
+    }
+
+    updateHealthHUD() {
+        if (!this.ui.health || !this.player) return;
+        const player = this.player;
+        this.ui.health.hidden = this.state !== 'playing' && this.state !== 'dead';
+        this.ui.healthCount.textContent = `${player.health} / ${player.maxHealth}`;
+        this.ui.healthBar.style.transform = `scaleX(${player.health / player.maxHealth})`;
+        this.ui.health.dataset.low = String(player.health <= 30);
+        this.ui.health.dataset.invulnerable = String(player.invulnerable);
+        this.ui.healthHint.textContent = player.alive ? '' : 'Sem vida';
+        this.ui.health.setAttribute('aria-valuenow', String(player.health));
+        this.ui.health.setAttribute('aria-valuemax', String(player.maxHealth));
+        if (this.ui.damageFlash) this.ui.damageFlash.hidden = this.state !== 'playing' || !player.blinkHidden;
     }
 
     // Dica na tela: guia o jogador até o capacete e confirma a lanterna.
@@ -255,7 +292,7 @@ export class Game {
         // então a luz é convertida para o espaço da câmera e ganha um pouco de ambiente extra.
         const light = { ...lighting.light, color: lighting.light.color.map(value => value * VIEWMODEL_LIGHT_SCALE) };
         applyLighting(gl, uniforms, { ...lighting, ambient: VIEWMODEL_AMBIENT, light }, camera.getViewMatrix());
-        this.weapons.drawWeapon(gl, this.programInfo);
+        if (this.player.alive && !this.player.blinkHidden) this.weapons.drawWeapon(gl, this.programInfo);
     }
 
     fail(error) {
