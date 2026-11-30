@@ -23,7 +23,8 @@ const game = new Game(document.getElementById('game-canvas'), {
     healthBar: document.getElementById('health-bar'),
     healthHint: document.getElementById('health-hint'),
     damageFlash: document.getElementById('damage-flash'),
-    restart: document.getElementById('restart'),
+    deathScreen: document.getElementById('death-screen'),
+    victoryScreen: document.getElementById('victory-screen'),
 });
 
 game.init().catch(error => game.fail(error));

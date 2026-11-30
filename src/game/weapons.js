@@ -119,6 +119,21 @@ export class WeaponSystem {
         return true;
     }
 
+    // Novo jogo: nenhuma arma recolhida, pentes cheios, sem projéteis no ar e com o melee equipado.
+    reset(magazines = this.magazines) {
+        for (const weapon of this.weapons) {
+            weapon.owned = false;
+            weapon.ammo = weapon.magazineSize;
+            weapon.cooldown = 0;
+        }
+        this.selected = 0;
+        this.meleeEquipped = true;
+        this.reloadRemaining = 0;
+        this.projectiles = [];
+        this.magazines = magazines;
+        this.melee.reset();
+    }
+
     addMagazines(count = 1) {
         this.magazines += count;
     }

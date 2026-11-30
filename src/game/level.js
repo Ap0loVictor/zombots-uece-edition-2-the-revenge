@@ -30,6 +30,7 @@ export class Level {
         this.spawnPoints = data.spawnPoints ?? {};   // grupos de pontos de nascimento: { grupo: [{ x, z, y? }] }
         this.buildingRects = Object.fromEntries((data.buildings ?? []).map(b => [b._name, Level.normalizeRect(b.rect)]));
         this.locks = [];      // portas trancadas: { item, collider }; some tudo com unlockDoors()
+        this.allLocks = [];   // todas as portas trancadas do mapa; lockDoors() as recoloca (novo jogo)
         this.materials = data.materials ?? {};
         const { width, depth, wallHeight: height, wallThickness: thickness } = data;
 
@@ -187,8 +188,10 @@ export class Level {
             piece(s0, s1, doorBase + doorHeight, base + height - doorBase - doorHeight, color); // verga
             if (door.state === 'locked') {
                 // Porta trancada: painel colorido que bloqueia o vão até unlockDoors().
-                this.locks.push(piece(s0, s1, doorBase, doorHeight, door.color ?? LOCKED_DOOR_COLOR, true,
-                    thickness * 0.6, 0, LOCKED_DOOR_EMISSIVE));
+                const lock = piece(s0, s1, doorBase, doorHeight, door.color ?? LOCKED_DOOR_COLOR, true,
+                    thickness * 0.6, 0, LOCKED_DOOR_EMISSIVE);
+                this.locks.push(lock);
+                this.allLocks.push(lock);
             } else if (door.state === 'closed') {
                 piece(s0, s1, doorBase, doorHeight, woodColor, true, thickness * 0.6);    // folha fechada
             } else if (door.leaf !== false) {
@@ -215,6 +218,19 @@ export class Level {
         }
         this.locks = [];
         return opened;
+    }
+
+    // Recoloca (visual e colisor) as portas abertas por unlockDoors(). Devolve quantas foram trancadas.
+    lockDoors() {
+        let closed = 0;
+        for (const lock of this.allLocks) {
+            if (this.locks.includes(lock)) continue;
+            if (lock.item) this.items.push(lock.item);
+            if (lock.collider) this.colliders.push(lock.collider);
+            this.locks.push(lock);
+            closed++;
+        }
+        return closed;
     }
 
     // Retângulo menos um retângulo interno: devolve até 4 peças.

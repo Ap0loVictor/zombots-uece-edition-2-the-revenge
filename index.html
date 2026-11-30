@@ -43,7 +43,6 @@
         #health[data-invulnerable="true"] .health-label { color: #ffb3ab; }
         #health-hint { min-height: 14px; margin-top: 7px; font-size: 10px; color: #ffb3ab; }
         #damage-flash { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 100px #ed473c66; }
-        #restart { margin-top: 24px; }
         #objective { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); padding: 8px 16px; border-radius: 6px; background: #0b131bb3; color: #bcd8ff; font: 600 13px system-ui, sans-serif; letter-spacing: .05em; text-shadow: 0 1px 3px #000; white-space: nowrap; }
         #prompt { position: absolute; left: 50%; bottom: 26%; transform: translateX(-50%); padding: 9px 18px; border-radius: 6px; background: #0b131bb3; color: #ffe9a8; font: 600 14px system-ui, sans-serif; letter-spacing: .06em; text-shadow: 0 1px 3px #000; }
         #crosshair { position: fixed; left: 50%; top: 50%; width: 5px; height: 5px; transform: translate(-50%, -50%); background: #fff; border-radius: 50%; box-shadow: 0 0 2px 1px #0008; pointer-events: none; }
@@ -59,7 +58,53 @@
         .eyebrow { margin: 0 0 14px; font: 11px ui-monospace, monospace; letter-spacing: .13em; color: #ff8b80; }
         h1 { margin: 0 0 14px; font-size: clamp(24px, 4vw, 32px); letter-spacing: -.04em; }
 
-        /* Derrota e erro fatal */
+        /* Fim de partida: a cena congelada perde a cor ao morrer */
+        #game-canvas { transition: filter 2.4s ease; }
+        body[data-screen="dead"] #game-canvas { filter: grayscale(.75) brightness(.5) contrast(1.1); }
+        .end-screen { position: fixed; inset: 0; z-index: 2; }
+        .end-screen.is-shown { animation: end-fade 1s ease both; }
+        @keyframes end-fade { from { opacity: 0; } }
+
+        /* Tela de morte */
+        #death-screen { display: grid; grid-template-rows: 1fr auto 1fr; background: radial-gradient(ellipse at center, #0000 35%, #000b 100%); }
+        .death-band { grid-row: 2; display: grid; place-items: center; padding: clamp(20px, 5vh, 44px) 16px; opacity: 0;
+            background: linear-gradient(to bottom, #0000, #000000d6 24%, #000000d6 76%, #0000); }
+        .death-title { margin: 0 -.16em 0 0; font: 400 clamp(40px, 8vw, 104px) 'Cinzel', 'Trajan Pro', 'Times New Roman', Georgia, serif;
+            letter-spacing: .16em; text-transform: uppercase; text-align: center; color: #a3161a; opacity: 0;
+            text-shadow: 0 0 28px #8b0000a6, 0 2px 2px #000; }
+        #death-screen.is-shown .death-band { animation: death-band 1.4s ease .3s forwards; }
+        #death-screen.is-shown .death-title { animation: death-title 2.7s cubic-bezier(.2, .6, .2, 1) .3s forwards; }
+        @keyframes death-band { to { opacity: 1; } }
+        @keyframes death-title {
+            0% { opacity: 0; letter-spacing: .05em; transform: scale(.94); filter: blur(5px); }
+            45% { opacity: 1; filter: blur(0); }
+            100% { opacity: 1; letter-spacing: .16em; transform: scale(1.03); }
+        }
+        .death-actions { grid-row: 3; align-self: start; display: grid; justify-items: center; gap: 18px; padding: 30px 16px 0; opacity: 0; transition: opacity .9s ease; }
+        #death-screen.is-ready .death-actions { opacity: 1; }
+        .death-summary { margin: 0; color: #b4a596; font: 11px ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; text-align: center; }
+        .death-summary > span + span::before { content: '·'; padding: 0 .8em; color: #6d5f55; }
+        .death-buttons { display: grid; gap: 10px; width: min(100%, 300px); }
+        .death-buttons button { background: #0009; border: 1px solid #a3161a8c; color: #eadccb; font: 400 15px 'Times New Roman', Georgia, serif; letter-spacing: .2em; text-transform: uppercase; }
+        .death-buttons button:hover:not(:disabled) { background: #a3161a40; border-color: #c62a2e; }
+        .death-buttons button.secondary { border-color: #ffffff24; color: #b4a596; }
+
+        /* Tela de vitória (mesmo visual do menu inicial) */
+        #victory-screen { display: grid; place-items: center; padding: 24px; overflow-y: auto; text-align: center;
+            background: radial-gradient(ellipse at center, #0b131b99 0%, #0b131bdb 100%); }
+        .victory-content { width: min(100%, 820px); }
+        .victory-eyebrow { margin: 0 0 18px; font: 600 12px ui-monospace, monospace; letter-spacing: .3em; color: #8de4af; text-transform: uppercase; }
+        .end-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 32px auto 0; }
+        .end-stat { min-width: 132px; padding: 12px 16px; border: 1px solid #ffffff2e; border-radius: 8px; background: #ffffff0d; }
+        .end-stat dt { font: 600 10px ui-monospace, monospace; letter-spacing: .18em; text-transform: uppercase; color: #9cafbb; }
+        .end-stat dd { margin: 6px 0 0; font: 700 22px ui-monospace, monospace; }
+        .victory-content .menu-nav button { padding: 17px 18px; font-size: 19px; }
+        @media (prefers-reduced-motion: reduce) {
+            .end-screen.is-shown, #death-screen.is-shown .death-band, #death-screen.is-shown .death-title { animation-duration: .01s; animation-delay: 0s; }
+            #game-canvas, .death-actions { transition: none; }
+        }
+
+        /* Erro fatal */
         #overlay { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; padding: 24px; background: #0b131bd9; }
         .panel { width: min(100%, 430px); padding: 32px; background: #18232ef2; border: 1px solid #60717e66; border-radius: 12px; box-shadow: 0 20px 80px #0005; }
         #overlay-description { color: #c2cdd6; font-size: 14px; line-height: 1.65; margin: 0; }
@@ -207,12 +252,42 @@
 
     </main>
 
+    <section id="death-screen" class="end-screen" role="alertdialog" aria-labelledby="death-title" hidden>
+        <div class="death-band">
+            <h1 class="death-title" id="death-title">Você morreu</h1>
+        </div>
+        <div class="death-actions" data-end-actions>
+            <p class="death-summary">
+                <span>Fase <span data-stat="phase"></span></span><span><span data-stat="kills"></span> eliminados</span><span data-stat="time"></span>
+            </p>
+            <div class="death-buttons">
+                <button type="button" data-end-action="restart">Tentar novamente</button>
+                <button type="button" class="secondary" data-end-action="menu">Menu principal</button>
+            </div>
+        </div>
+    </section>
+
+    <section id="victory-screen" class="end-screen" aria-labelledby="victory-title" hidden>
+        <div class="victory-content">
+            <p class="victory-eyebrow">Todas as fases concluídas</p>
+            <h1 class="menu-title" id="victory-title">VITÓ<span>RIA</span></h1>
+            <p class="menu-edition">O campus resistiu aos Zombots</p>
+            <dl class="end-stats">
+                <div class="end-stat"><dt>Tempo</dt><dd data-stat="time"></dd></div>
+                <div class="end-stat"><dt>Inimigos eliminados</dt><dd data-stat="kills"></dd></div>
+            </dl>
+            <nav class="menu-nav" aria-label="Fim de jogo">
+                <button type="button" data-end-action="menu">Voltar ao menu</button>
+            </nav>
+            <p class="menu-footer">Computação Gráfica - Uece</p>
+        </div>
+    </section>
+
     <section id="overlay" aria-labelledby="overlay-title" hidden>
         <div class="panel">
             <p class="eyebrow">ZOMBOTS</p>
             <h1 id="overlay-title">Erro</h1>
             <p id="overlay-description"></p>
-            <button id="restart" type="button" hidden>Jogar novamente</button>
         </div>
     </section>
     <noscript>Ative o JavaScript para iniciar o protótipo Zombots.</noscript>

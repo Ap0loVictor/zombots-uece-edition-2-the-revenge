@@ -51,6 +51,14 @@ export class Helmet {
 
     // ---------- lógica ----------
 
+    // Novo jogo: o capacete volta para o chão, com a lâmpada falhando.
+    reset() {
+        this.state = 'floor';
+        this.t = 0;
+        this.nearby = false;
+        this.sincePickup = Infinity;
+    }
+
     canPickup(player, colliders = []) {
         return this.state === 'floor' && canReachPickup(player, this.position, colliders);
     }

@@ -18,6 +18,7 @@ import { WeaponPickups, pickupDistance } from './pickups.js';
 import { GAME_CLEAR_COLOR, MENU_CLEAR_COLOR, VIEWMODEL_AMBIENT, VIEWMODEL_LIGHT_SCALE, gameLighting, menuLighting } from './lighting.js';
 import { MenuCamera } from './menu_camera.js';
 import { MenuController } from './menu.js';
+import { EndScreens } from './end_screens.js';
 import { DEFAULT_SETTINGS, fovRadians, loadSettings, lookSpeedFor, saveSettings } from './settings.js';
 
 export class Game {
@@ -28,6 +29,7 @@ export class Game {
         this.menuCamera = new MenuCamera();
         this.settings = { ...DEFAULT_SETTINGS };
         this.notice = { text: '', remaining: 0 };   // aviso curto na tela (ver notify)
+        this.run = { time: 0, kills: 0 };            // resumo da partida para as telas de fim
         this.events = new AbortController();
         this.frame = this.frame.bind(this);
     }
@@ -42,6 +44,12 @@ export class Game {
             onSettingsChange: settings => this.updateSettings(settings),
             onStart: () => this.enter(),
         });
+        if (this.ui.deathScreen && this.ui.victoryScreen) {
+            this.endScreens = new EndScreens({ death: this.ui.deathScreen, victory: this.ui.victoryScreen }, {
+                onRestart: () => this.restart(),
+                onMenu: () => this.backToMenu(),
+            });
+        }
         this.menu.setLoading(true);
         this.canvas.addEventListener('webglcontextlost', event => {
             event.preventDefault();
@@ -94,11 +102,11 @@ export class Game {
             onError: message => {
                 if (this.state === 'error') return;
                 this.pause();
+                // Ex.: "Tentar novamente" sem captura do mouse: o jogador cai no menu para clicar em Jogar.
+                if (!this.menu.isOpen) this.openMainMenu();
                 this.menu.notify(message);
             },
         });
-        const options = { signal: this.events.signal };
-        this.ui.restart?.addEventListener('click', () => window.location.reload(), options);
         this.state = 'ready';
         // Menu principal: o campus é desenhado ao fundo (câmera em órbita) até o jogador clicar em Jogar.
         this.menu.setLoading(false);
@@ -114,10 +122,15 @@ export class Game {
         }
     }
 
+    // Partida encerrada (ou erro): soltar/capturar o mouse não retoma o jogo.
+    get over() {
+        return this.state === 'error' || this.state === 'dead' || this.state === 'won';
+    }
+
     setPlaying(playing) {
-        this.audio?.setPlaying(playing && this.state !== 'error' && this.state !== 'dead');
+        this.audio?.setPlaying(playing && !this.over);
         if (!playing) this.weapons?.melee.cancel();
-        if (this.state === 'error' || this.state === 'dead') {
+        if (this.over) {
             if (playing) this.input?.unlock();
             return;
         }
@@ -148,7 +161,7 @@ export class Game {
         this.setPlaying(false);
     }
 
-    // Tela de derrota ou erro fatal (o menu e a pausa usam MenuController).
+    // Tela de erro fatal (o menu e a pausa usam MenuController; morte e vitória usam EndScreens).
     showOverlay(title, description) {
         this.ui.title.textContent = title;
         this.ui.description.textContent = description;
@@ -159,8 +172,57 @@ export class Game {
         if (this.ui.ammo) this.ui.ammo.hidden = true;
         if (this.ui.prompt) this.ui.prompt.hidden = true;
         if (this.ui.objective) this.ui.objective.hidden = true;
-        if (this.ui.restart) this.ui.restart.hidden = this.state !== 'dead';
         this.updateHealthHUD();
+    }
+
+    // Esconde o HUD de jogo (morte, vitória, volta ao menu).
+    hideHUD() {
+        this.ui.hud.hidden = true;
+        this.ui.crosshair.hidden = true;
+        if (this.ui.damageFlash) this.ui.damageFlash.hidden = true;
+    }
+
+    // Menu inicial (sem "Pausado"): o campus volta a girar ao fundo.
+    openMainMenu() {
+        this.state = 'ready';
+        this.endScreens?.hide();
+        this.hideHUD();
+        this.ui.status.textContent = 'MENU';
+        this.menu?.open();
+    }
+
+    // Volta tudo ao começo: jogador no spawn com vida cheia, armas e capacete no chão, pentes iniciais,
+    // portas trancadas e a fase 1 com os inimigos do NC2A. Reaproveita meshes e o mapa já carregados.
+    newRun() {
+        const level = this.level;
+        this.player = new Player(level.spawn, this.player.mesh);
+        this.player.position.y = this.groundHeightAt(this.player.position.x, this.player.position.z);
+        this.player.syncCamera();
+        this.applySettings();
+        this.helmet.reset();
+        this.weapons.reset(AMMO_RULES.startingMagazines);
+        this.ammoDrops.reset();
+        level.lockDoors();
+        this.enemies = [];
+        this.interactionTarget = null;
+        this.notice = { text: '', remaining: 0 };
+        this.run = { time: 0, kills: 0 };
+        this.phases = new PhaseManager(this);
+        this.phases.start();
+    }
+
+    // "Tentar novamente" na tela de morte: recomeça do zero e já entra no jogo (o clique captura o mouse).
+    restart() {
+        this.newRun();
+        this.endScreens?.hide();
+        this.state = 'ready';
+        this.enter();
+    }
+
+    // "Menu principal" / "Voltar ao menu": recomeça do zero e mostra o menu inicial.
+    backToMenu() {
+        this.newRun();
+        this.openMainMenu();
     }
 
     updateSettings(settings) {
@@ -206,6 +268,8 @@ export class Game {
         // Mortos deixam de desenhar, perseguir, causar dano e bloquear a movimentação.
         const defeated = this.enemies.filter(enemy => !enemy.alive);
         this.enemies = this.enemies.filter(enemy => enemy.alive);
+        this.run.time += dt;
+        this.run.kills += defeated.length;
         if (defeated.length && this.phases?.current?.dropsAmmo) this.ammoDrops?.registerKills(defeated);
         this.phases?.update(dt);
         if (this.ammoDrops?.update(this.player, this.weapons)) this.notify('+1 pente de munição');
@@ -225,16 +289,35 @@ export class Game {
         applyContactDamage(this.player, this.enemies);
         this.updateHealthHUD();
         if (!this.player.alive) this.die();
+        else if (this.phases?.finished) this.win();
     }
 
-    die() {
-        this.state = 'dead';
+    // Resumo mostrado nas telas de fim (ver end_screens.js).
+    runSummary() {
+        const phases = this.phases?.phases.length ?? 1;
+        const index = Math.min(Math.max(this.phases?.index ?? 0, 0), phases - 1);
+        return { time: this.run.time, kills: this.run.kills, phase: index + 1, phases,
+            phaseName: this.phases?.phases[index]?.name ?? '' };
+    }
+
+    // Encerra a partida (morte ou vitória): para o combate, solta o mouse e esconde o HUD.
+    endRun(state, status) {
+        this.state = state;
         this.audio?.setPlaying(false);
         this.weapons.melee.cancel();
         this.input?.unlock();
-        this.showOverlay('Você foi derrotado', 'Sua vida chegou a zero. Tente manter distância dos inimigos e use as armas para abrir caminho.');
-        this.ui.status.textContent = 'DERROTADO';
-        this.ui.restart?.focus();
+        this.hideHUD();
+        this.ui.status.textContent = status;
+    }
+
+    die() {
+        this.endRun('dead', 'VOCÊ MORREU');
+        this.endScreens?.showDeath(this.runSummary());
+    }
+
+    win() {
+        this.endRun('won', 'VITÓRIA');
+        this.endScreens?.showVictory(this.runSummary());
     }
 
     // Cria inimigos a partir de pontos { type, x, y, z } (ver ENEMY_TYPES).
@@ -323,7 +406,8 @@ export class Game {
     render(elapsed) {
         const gl = this.gl;
         resizeCanvas(gl);
-        const inMenu = this.state === 'ready';
+        // Menu inicial e vitória: câmera em órbita sobre o campus, sem primeira pessoa.
+        const inMenu = (this.state === 'ready' && this.menu?.isOpen !== false) || this.state === 'won';
         gl.clearColor(...(inMenu ? MENU_CLEAR_COLOR : GAME_CLEAR_COLOR));
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.useProgram(this.programInfo.program);
@@ -364,6 +448,7 @@ export class Game {
         this.events.abort();
         this.input?.dispose();
         this.menu?.dispose();
+        this.endScreens?.dispose();
         this.level?.dispose();
         this.helmet?.dispose();
         this.ammoDrops?.dispose();
