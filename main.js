@@ -15,6 +15,8 @@ const game = new Game(document.getElementById('game-canvas'), {
     ammoCapacity: document.getElementById('ammo-capacity'),
     ammoProgress: document.getElementById('ammo-progress'),
     prompt: document.getElementById('prompt'),
+    objective: document.getElementById('objective'),
+    ammoReserve: document.getElementById('ammo-reserve'),
     ammoHint: document.getElementById('ammo-hint'),
     health: document.getElementById('health'),
     healthCount: document.getElementById('health-count'),

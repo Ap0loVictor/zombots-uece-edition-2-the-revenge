@@ -10,6 +10,11 @@ import { createAABB } from '../engine/collision.js';
 // Formatos no JSON (todos no plano XZ):
 //   retângulo: "rect": [x0, z0, x1, z1]        círculo: "circle": [cx, cz, raio]
 
+// Porta trancada (state: "locked"): painel azul, levemente luminoso para ser visto no escuro.
+const LOCKED_DOOR_COLOR = [0.1, 0.32, 0.9, 1];
+const LOCKED_DOOR_EMISSIVE = [0.02, 0.07, 0.25];
+const NO_EMISSIVE = [0, 0, 0];
+
 export class Level {
     static async load(gl, url) {
         const response = await fetch(url);
@@ -21,6 +26,10 @@ export class Level {
         this.spawn = data.spawn;
         this.helmet = data.helmet ?? { x: data.spawn.x, z: data.spawn.z - 2, yaw: 0 };
         this.weaponPickups = data.weaponPickups ?? [];
+        this.enemySpawns = data.enemies ?? [];
+        this.spawnPoints = data.spawnPoints ?? {};   // grupos de pontos de nascimento: { grupo: [{ x, z, y? }] }
+        this.buildingRects = Object.fromEntries((data.buildings ?? []).map(b => [b._name, Level.normalizeRect(b.rect)]));
+        this.locks = [];      // portas trancadas: { item, collider }; some tudo com unlockDoors()
         this.materials = data.materials ?? {};
         const { width, depth, wallHeight: height, wallThickness: thickness } = data;
 
@@ -32,7 +41,7 @@ export class Level {
         this.floorMesh.color = data.floorColor;
         this.gridMesh = data.showGrid ? this.createGrid(gl, width, depth) : null;
 
-        this.items = [];      // tudo que é desenhado: { mesh, matrix, color }
+        this.items = [];      // tudo que é desenhado: { mesh, matrix, color, emissive? }
         this.surfaces = [];   // superfícies que contam para a altura do chão
         this.colliders = [];
 
@@ -70,11 +79,13 @@ export class Level {
         return { x0: Math.min(ax, bx), z0: Math.min(az, bz), x1: Math.max(ax, bx), z1: Math.max(az, bz) };
     }
 
-    addBox(cx, base, cz, sx, height, sz, color) {
-        this.items.push({
-            mesh: this.boxMesh, color,
+    addBox(cx, base, cz, sx, height, sz, color, emissive = NO_EMISSIVE) {
+        const item = {
+            mesh: this.boxMesh, color, emissive,
             matrix: Matrix4.multiply(Matrix4.translation(cx, base + height / 2, cz), Matrix4.scaling(sx, height, sz)),
-        });
+        };
+        this.items.push(item);
+        return item;
     }
 
     addSurface(data) {
@@ -103,15 +114,19 @@ export class Level {
     }
 
     // collide: false → só aparece (ex.: folha de porta aberta); visible: false → só colide.
+    // Devolve { item, collider } (null onde não houver) para quem precisar remover o obstáculo depois.
     addObstacle(data) {
         const r = Level.normalizeRect(data.rect);
         const base = data.base ?? 0;
         const sx = r.x1 - r.x0, sz = r.z1 - r.z0, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
-        if (data.visible !== false) this.addBox(cx, base, cz, sx, data.height, sz, data.color);
+        let item = null, collider = null;
+        if (data.visible !== false) item = this.addBox(cx, base, cz, sx, data.height, sz, data.color, data.emissive);
         if (data.collide !== false) {
-            this.colliders.push(createAABB({ x: cx, y: base + data.height / 2, z: cz },
-                { x: sx / 2, y: data.height / 2, z: sz / 2 }));
+            collider = createAABB({ x: cx, y: base + data.height / 2, z: cz },
+                { x: sx / 2, y: data.height / 2, z: sz / 2 });
+            this.colliders.push(collider);
         }
+        return { item, collider };
     }
 
     // ---------- prédios com interior ----------
@@ -157,12 +172,12 @@ export class Level {
         const fixed = alongX ? az : ax;
         const start = alongX ? Math.min(ax, bx) : Math.min(az, bz);
         const end = alongX ? Math.max(ax, bx) : Math.max(az, bz);
-        const piece = (s0, s1, y0, h, pieceColor, collide = true, t = thickness, offset = 0) => {
-            if (s1 - s0 < 1e-6 || h < 1e-6) return;
+        const piece = (s0, s1, y0, h, pieceColor, collide = true, t = thickness, offset = 0, emissive) => {
+            if (s1 - s0 < 1e-6 || h < 1e-6) return null;
             const rect = alongX
                 ? [s0, fixed + offset - t / 2, s1, fixed + offset + t / 2]
                 : [fixed + offset - t / 2, s0, fixed + offset + t / 2, s1];
-            this.addObstacle({ rect, base: y0, height: h, color: pieceColor, collide });
+            return this.addObstacle({ rect, base: y0, height: h, color: pieceColor, collide, emissive });
         };
         let cursor = start;
         for (const door of [...doors].sort((p, q) => p.at - q.at)) {
@@ -170,7 +185,11 @@ export class Level {
             const s0 = door.at - width / 2, s1 = door.at + width / 2;
             piece(cursor, s0, base, height, color);                                       // parede até a porta
             piece(s0, s1, doorBase + doorHeight, base + height - doorBase - doorHeight, color); // verga
-            if (door.state === 'closed') {
+            if (door.state === 'locked') {
+                // Porta trancada: painel colorido que bloqueia o vão até unlockDoors().
+                this.locks.push(piece(s0, s1, doorBase, doorHeight, door.color ?? LOCKED_DOOR_COLOR, true,
+                    thickness * 0.6, 0, LOCKED_DOOR_EMISSIVE));
+            } else if (door.state === 'closed') {
                 piece(s0, s1, doorBase, doorHeight, woodColor, true, thickness * 0.6);    // folha fechada
             } else if (door.leaf !== false) {
                 // Folha aberta a 90°, só visual, junto ao batente, virada para dentro da sala.
@@ -183,6 +202,19 @@ export class Level {
             cursor = s1;
         }
         piece(cursor, end, base, height, color);
+    }
+
+    // Remove (visual e colisor) todas as portas trancadas. Devolve quantas foram abertas.
+    unlockDoors() {
+        const opened = this.locks.length;
+        for (const { item, collider } of this.locks) {
+            const itemIndex = this.items.indexOf(item);
+            if (itemIndex >= 0) this.items.splice(itemIndex, 1);
+            const colliderIndex = this.colliders.indexOf(collider);
+            if (colliderIndex >= 0) this.colliders.splice(colliderIndex, 1);
+        }
+        this.locks = [];
+        return opened;
     }
 
     // Retângulo menos um retângulo interno: devolve até 4 peças.
@@ -247,6 +279,7 @@ export class Level {
         for (const item of this.items) {
             item.mesh.modelMatrix = item.matrix;
             item.mesh.color = item.color;
+            item.mesh.emissive = item.emissive ?? NO_EMISSIVE;
             item.mesh.draw(programInfo);
         }
     }

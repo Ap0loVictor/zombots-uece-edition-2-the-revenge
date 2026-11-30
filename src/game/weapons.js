@@ -56,8 +56,11 @@ export class WeaponSystem {
         }
     }
 
-    constructor(meshes, bulletMesh, definitions = WEAPON_DEFINITIONS, melee = new MeleeSystem(), arms = null) {
+    // magazines: pentes guardados (a reserva comum a todas as armas). Cada recarga gasta 1 e enche o pente da
+    // arma equipada; o jogador escolhe em qual arma usar. Infinity (padrão) = recarga ilimitada; o jogo define o limite.
+    constructor(meshes, bulletMesh, definitions = WEAPON_DEFINITIONS, melee = new MeleeSystem(), arms = null, magazines = Infinity) {
         this.arms = arms;
+        this.magazines = magazines;
         this.melee = melee;
         this.meleeEquipped = true;
         this.weapons = definitions.map((definition, index) => ({
@@ -116,8 +119,17 @@ export class WeaponSystem {
         return true;
     }
 
+    addMagazines(count = 1) {
+        this.magazines += count;
+    }
+
+    get canReload() {
+        return !this.showingMelee && !this.reloading && this.magazines > 0 &&
+            this.equipped.ammo < this.equipped.magazineSize;
+    }
+
     reload() {
-        if (this.showingMelee || this.reloading || this.equipped.ammo === this.equipped.magazineSize) return;
+        if (!this.canReload) return;
         this.reloadRemaining = this.equipped.reloadDuration;
     }
 
@@ -180,7 +192,11 @@ export class WeaponSystem {
             this.reloadRemaining = Math.max(0, this.reloadRemaining - dt);
             if (this.reloadRemaining <= 1e-9) {
                 this.reloadRemaining = 0;
-                this.equipped.ammo = this.equipped.magazineSize;
+                // O pente só é gasto quando a recarga termina: trocar de arma no meio não desperdiça nada.
+                if (this.magazines > 0) {
+                    this.magazines -= 1;
+                    this.equipped.ammo = this.equipped.magazineSize;
+                }
             }
         }
         this.melee.update(dt, camera, combat);

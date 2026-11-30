@@ -77,6 +77,8 @@ zombots-uece-edition-2-the-revenge/
 │       ├── character_model.js # Corpo, braços e luvas facetados compartilhados
 │       ├── enemy.js         # Perseguição, vida e colisão de zumbi, robô e Zombot
 │       ├── combat.js        # Regras de contato, impactos e alcance melee
+│       ├── phases.js        # Fases do jogo (NC2A, campus) e PhaseManager
+│       ├── ammo_drops.js    # Regras de munição e pentes largados pelos inimigos
 │       ├── helmet.js        # Capacete com lanterna: pickup, voo até a cabeça e luz móvel
 │       ├── lighting.js      # Predefinições de iluminação (jogo escuro e menu)
 │       └── level.js         # Geometria e colisores derivados dos dados do mapa
@@ -174,11 +176,49 @@ O colisor é independente da malha: uma AABB de aproximadamente **1,13 × 1,80 �
 - **Superfícies (`surfaces`)**: mato (o próprio `floorColor`), asfalto, calçada, estacionamento, ilha da rotatória e faixas pintadas. **Não colidem**; definem a *altura do chão* no ponto. O jogador acompanha essa altura e sobe o meio-fio (calçada = 0,15; asfalto = 0,03). O jogador sobe degraus de até `maxStep` (0,5) em `player.js`; algo mais alto que isso deve ser um obstáculo. O chão é consultado **na altura de quem anda** (`groundHeight(x, z, y)`), por isso andares empilhados funcionam.
 - **Obstáculos (`obstacles`, `trees`, paredes)**: geram colisores AABB. Prédios usam `"rect": [x0, z0, x1, z1]` e `"height"`; árvores são `[x, z, escala]` (só o tronco colide, a copa fica acima dos olhos).
 
-- **Prédios com interior (`buildings`)**: o NC2A é gerado a partir da planta do térreo (`assets/map/test_level.json`, chave `buildings`). Cada prédio tem `floors`, `floorHeight`, pisos/lajes/cobertura e uma lista de `walls`. Uma parede é `"line": [x0, z0, x1, z1]` (paralela a um eixo) com `doors`: `{ "at": posição, "width", "state": "open" | "closed", "swing": ±1, "floors": [1, 2] }`. Portas abertas deixam um vão com a folha aberta; fechadas são um painel que colide. `"span": true` faz uma parede externa do chão ao teto. `slabHole` é o vão da laje do 2º andar (sobre a escada). Todos os andares repetem a mesma planta.
+- **Prédios com interior (`buildings`)**: o NC2A é gerado a partir da planta do térreo (`assets/map/test_level.json`, chave `buildings`). Cada prédio tem `floors`, `floorHeight`, pisos/lajes/cobertura e uma lista de `walls`. Uma parede é `"line": [x0, z0, x1, z1]` (paralela a um eixo) com `doors`: `{ "at": posição, "width", "state": "open" | "closed" | "locked", "swing": ±1, "floors": [1, 2] }`. Portas abertas deixam um vão com a folha aberta; fechadas são um painel que colide; `locked` é um painel **azul** que colide até `Level.unlockDoors()` removê-lo. `"span": true` faz uma parede externa do chão ao teto. `slabHole` é o vão da laje do 2º andar (sobre a escada). Todos os andares repetem a mesma planta.
 - **Escada do NC2A**: 12 degraus de 0,28 (`Degrau 1…12`, superfícies) subindo para leste na sala ESCADAS, com o guarda-corpo do 2º andar como obstáculo. Os degraus ficam abaixo de `maxStep`, então o jogador sobe andando ou correndo.
 
 Formas: `"rect": [x0, z0, x1, z1]` ou `"circle": [cx, cz, raio]`. As cores e alturas ficam em `materials`; uma superfície com `"decal": true` (faixas) não altera a altura do chão. Onde duas superfícies se sobrepõem vale a mais alta, igual ao que aparece na tela. Para editar, altere o JSON e recarregue. O spawn atual está no 2º andar do NC2A (y = 3,55); mantenha-o livre, pois o `y` é ajustado ao chão automaticamente.
 Paredes e obstáculos geram malhas e colisores a partir das mesmas dimensões. Para editar o nível, altere o JSON e recarregue a página. Mantenha dimensões positivas, obstáculos apoiados no chão e o spawn livre dentro da arena. O chão é a referência do salto: a gravidade traz o jogador de volta a Y = 0; não há suporte a plataformas.
+
+### Inimigos do NC2A e a porta azul
+
+O mapa define os inimigos na chave `enemies` de `assets/map/test_level.json`. Cada um é `{ "type": "zumbi" | "robo" | "zombot", "x", "y", "z" }`, em que `y` é o piso do andar (0,15 no térreo, 3,55 no 2º andar). O tipo é resolvido por `ENEMY_TYPES` em `src/game/enemy.js` (`createEnemy`). Nascem **9 inimigos, 3 de cada tipo**:
+
+| Andar | Onde | Quantos |
+| --- | --- | --- |
+| 2º | Dentro das salas 011, 012 e 014 | 3 |
+| 1º | Ponta sul e ponta norte do corredor (1 em cada) | 2 |
+| 1º | Dentro das salas 011, 012, 013 e 016 | 4 |
+
+Só use salas com porta `open` (o teste `nc2a_enemies.test.js` confere que todos conseguem sair para o corredor). Para mudar a quantidade ou a posição, edite a lista `enemies`; nada no código depende do número 9.
+
+A saída do prédio (a **Entrada principal**, fachada leste) é uma porta `"state": "locked"`: um painel azul levemente luminoso que bloqueia o vão. Quando a fase 1 (`ClearBuildingPhase`) vê que não resta nenhum inimigo vivo, chama `Level.unlockDoors()`, que remove o painel e o colisor. Os 3 inimigos que ficavam soltos no campus foram removidos: com o jogador preso no prédio ele não os alcançaria, e a porta nunca abriria. Agora o campus é povoado pela fase 2.
+
+### Fases
+
+O jogo é uma sequência de **fases** definida em `STAGES` (`src/game/phases.js`). O `PhaseManager` cria a fase atual, chama `update` a cada frame e passa para a próxima quando `isComplete` for verdadeiro. O HUD mostra o objetivo no topo (`Fase 1/2 · ...`).
+
+| Fase | Classe | Como funciona |
+| --- | --- | --- |
+| 1 · NC2A | `ClearBuildingPhase` | Cria os 9 inimigos de `enemies` no mapa. Matar todos abre a porta azul. A fase termina quando o jogador **sai do prédio**. |
+| 2 · Campus | `WavePhase` | Gera **30 inimigos (10 de cada tipo, embaralhados)** aos poucos (1 a cada 2,5 s, no máximo 8 vivos), em pontos do grupo `spawnPoints.campus` do mapa que estejam a pelo menos 16 m do jogador. Eles perseguem o jogador. Termina quando os 30 foram gerados e mortos. |
+
+Ajustes da fase 2 (`perType`, `maxAlive`, `interval`, `minDistance`) ficam na entrada dela em `STAGES`. Os pontos de nascimento ficam em `assets/map/test_level.json`, em `spawnPoints` (todos fora do NC2A e livres de colisão; o teste `phases.test.js` confere).
+
+**Criar uma fase nova:** escreva uma classe com `enter(game)`, `update(dt, game)`, `isComplete(game)`, `objective(game)` e a propriedade `dropsAmmo`, registre-a em `PHASE_TYPES` e acrescente uma entrada em `STAGES`. Um novo grupo de pontos de spawn é só outra chave dentro de `spawnPoints`. Nada mais no jogo muda. Ao terminar a última fase, o HUD mostra "Todas as fases concluídas".
+
+### Munição limitada
+
+Antes a recarga era infinita. Agora existe uma **reserva de pentes** (`WeaponSystem.magazines`) compartilhada por todas as armas:
+
+- Cada recarga (`R`, ou automática ao esvaziar) gasta **1 pente** e enche o pente da arma **equipada**. Para escolher onde usar, selecione a arma (`1`–`4`) e recarregue. O pente só é gasto quando a recarga termina; trocar de arma no meio cancela sem perder nada. Arma cheia não recarrega.
+- O jogador começa com `startingMagazines` (2) pentes guardados.
+- **A cada 15 inimigos mortos** nas fases com `dropsAmmo: true` (fases 1 e 2, contando juntas), o inimigo que completa o grupo solta um pente no chão. Ele gira, flutua e tem um facho dourado para ser visto no escuro. Basta passar por perto para pegar (`+1 pente de munição`).
+- Soco e katana não gastam munição.
+
+Os números ficam em `AMMO_RULES` (`src/game/ammo_drops.js`): `startingMagazines`, `killsPerDrop` e `pickupRadius`. Em `new WeaponSystem(...)` a reserva padrão é `Infinity`; é o `Game` que aplica o limite.
 
 ### Ajustar o personagem
 
@@ -210,7 +250,7 @@ Para conferir a integração no navegador:
 
 ## Limites desta versão
 
-O protótipo inclui três inimigos: zumbi, robô e Zombot, modelos OBJ texturizados. Eles perseguem o jogador e possuem colisores AABB contra o jogador, paredes, obstáculos e outros inimigos. Eles avançam até encostar no jogador para causar dano. Falhas de carregamento ou de WebGL são exibidas na tela; em caso de perda do contexto gráfico, recarregue a página.
+O protótipo tem três tipos de inimigo (zumbi, robô e Zombot, modelos OBJ texturizados), 9 deles no NC2A. Eles perseguem o jogador e possuem colisores AABB contra o jogador, paredes, obstáculos e outros inimigos. Eles avançam até encostar no jogador para causar dano. Falhas de carregamento ou de WebGL são exibidas na tela; em caso de perda do contexto gráfico, recarregue a página.
 
 ### Vida e combate
 

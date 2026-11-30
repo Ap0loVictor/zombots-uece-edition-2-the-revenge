@@ -12,6 +12,37 @@
     {"weapon": "sniper", "x": -9.7, "y": 3.55, "z": -28.95, "yaw": 0},
     {"weapon": "akm", "x": -15.0, "y": 0.15, "z": -38.0, "yaw": 0.6}
   ],
+  "enemies": [
+    {"type": "robo", "x": -9.9, "y": 3.55, "z": -22.3, "_name": "2º andar · Sala 011 LDI"},
+    {"type": "zumbi", "x": -19.8, "y": 3.55, "z": -18.18, "_name": "2º andar · Sala 014"},
+    {"type": "zombot", "x": -19.8, "y": 3.55, "z": -23.62, "_name": "2º andar · Sala 012 LAURA"},
+    {"type": "zumbi", "x": -14.85, "y": 0.15, "z": -11.8, "_name": "1º andar · ponta sul do corredor"},
+    {"type": "zombot", "x": -14.85, "y": 0.15, "z": -48.6, "_name": "1º andar · ponta norte do corredor"},
+    {"type": "robo", "x": -19.8, "y": 0.15, "z": -13.96, "_name": "1º andar · Sala 016 GESAD Estágio"},
+    {"type": "zumbi", "x": -9.9, "y": 0.15, "z": -16.82, "_name": "1º andar · Sala 013 GESAD Fábrica de Testadores"},
+    {"type": "robo", "x": -19.8, "y": 0.15, "z": -23.62, "_name": "1º andar · Sala 012 LAURA"},
+    {"type": "zombot", "x": -9.9, "y": 0.15, "z": -22.3, "_name": "1º andar · Sala 011 LDI"}
+  ],
+  "spawnPoints": {
+    "campus": [
+      {"x": -3, "z": -44},
+      {"x": 2, "z": -26},
+      {"x": -3, "z": -14},
+      {"x": 24, "z": -47},
+      {"x": 30, "z": -30},
+      {"x": 30, "z": -8},
+      {"x": -40, "z": -30},
+      {"x": -40, "z": -8},
+      {"x": -30, "z": 10},
+      {"x": 0, "z": 10},
+      {"x": 20, "z": 25},
+      {"x": -28, "z": 24},
+      {"x": 36, "z": 28},
+      {"x": -45, "z": 40},
+      {"x": 0, "z": 40},
+      {"x": 30, "z": -18}
+    ]
+  },
   "floorColor": [0.27, 0.55, 0.24, 1],
   "wallColor": [0.4, 0.5, 0.55, 1],
   "materials": {
@@ -88,7 +119,7 @@
       {"_name": "Fachada norte", "line": [-22.52, -49.86, -7.48, -49.86], "thickness": 0.32, "span": true},
       {"_name": "Fachada sul", "line": [-22.52, -10.64, -7.48, -10.64], "thickness": 0.32, "span": true},
       {"_name": "Fachada oeste", "line": [-22.36, -50.02, -22.36, -10.48], "thickness": 0.32, "span": true},
-      {"_name": "Fachada leste", "line": [-7.64, -50.02, -7.64, -10.48], "thickness": 0.32, "span": true, "doors": [{"_name": "Entrada principal", "at": -31.75, "width": 2.4, "state": "open", "leaf": false, "floors": [1]}]},
+      {"_name": "Fachada leste", "line": [-7.64, -50.02, -7.64, -10.48], "thickness": 0.32, "span": true, "doors": [{"_name": "Entrada principal", "at": -31.75, "width": 2.4, "state": "locked", "leaf": false, "floors": [1]}]},
       {"_name": "Parede do corredor (fileira oeste)", "line": [-17.29, -49.85, -17.29, -10.65], "doors": [{"_name": "Sala 018 Reunião", "at": -11.5, "width": 1.5, "state": "open", "swing": -1}, {"_name": "Sala 016 GESAD Estágio", "at": -13.96, "width": 1.5, "state": "open", "swing": -1}, {"_name": "Sala 014 LOGIN/LARCOM/LISAD/LEID/INETSYS", "at": -18.18, "width": 1.5, "state": "open", "swing": -1}, {"_name": "Sala 012 LAURA", "at": -23.62, "width": 1.5, "state": "open", "swing": -1}, {"_name": "Banheiro Feminino", "at": -27.34, "width": 1.56, "state": "closed", "swing": -1}, {"_name": "Elevador (cadeirante)", "at": -29.27, "width": 1.29, "state": "closed", "swing": -1}, {"_name": "Banheiro Acessível", "at": -31.09, "width": 1.35, "state": "closed", "swing": -1}, {"_name": "Banheiro Masculino", "at": -32.92, "width": 1.32, "state": "closed", "swing": -1}, {"_name": "Sala 002 Google", "at": -36.55, "width": 1.5, "state": "closed", "swing": -1}, {"_name": "Sala 004 Aula", "at": -40.55, "width": 1.5, "state": "closed", "swing": -1}, {"_name": "Sala 006 LDI/Instituto CAIS", "at": -45.91, "width": 1.5, "state": "closed", "swing": -1}]},
       {"_name": "Parede do corredor (fileira leste)", "line": [-12.4, -49.85, -12.4, -10.65], "doors": [{"_name": "Sala 015 GESAD Projetos", "at": -12.84, "width": 1.5, "state": "open", "swing": 1}, {"_name": "Sala 013 GESAD Fábrica de Testadores", "at": -16.82, "width": 1.5, "state": "open", "swing": 1}, {"_name": "Sala 011 LDI", "at": -22.3, "width": 1.5, "state": "open", "swing": 1}, {"_name": "ESCADAS", "at": -27.965, "width": 3.5, "height": 3.1, "state": "open", "leaf": false}, {"_name": "ENTRADA / RECEPÇÃO", "at": -31.76, "width": 2.4, "state": "open", "leaf": false}, {"_name": "Sala 001 Miniauditório", "at": -37.42, "width": 1.5, "state": "closed", "swing": 1}, {"_name": "Sala 005 Aula", "at": -42.63, "width": 1.5, "state": "closed", "swing": 1}, {"_name": "Sala 007 Aula", "at": -45.58, "width": 1.5, "state": "closed", "swing": 1}, {"_name": "Sala 009 Aula", "at": -48.52, "width": 1.5, "state": "closed", "swing": 1}]},
       {"_name": "Divisória antes de Sala 016 GESAD Estágio", "line": [-22.35, -12.5, -17.29, -12.5]},

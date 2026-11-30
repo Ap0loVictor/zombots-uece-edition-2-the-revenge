@@ -4,6 +4,22 @@ import { MAX_HEALTH, CONTACT_DAMAGE } from './combat.js';
 
 const HIT_FLASH_DURATION = 0.18;
 
+// Tipos usados no mapa ("enemies" em test_level.json). name casa com as malhas carregadas em game_main.js;
+// color só aparece se o modelo OBJ não estiver disponível.
+export const ENEMY_TYPES = {
+    zumbi: { name: 'Zumbi', color: [0.12, 0.68, 0.22, 1] },
+    robo: { name: 'Robô', color: [0.12, 0.38, 0.9, 1] },
+    zombot: { name: 'Zombot', color: [0.04, 0.04, 0.05, 1] },
+};
+
+// Cria o inimigo de um ponto de nascimento do mapa; o chão é consultado na altura (y) do andar indicado.
+export function createEnemy(spawn, groundHeightAt = () => 0) {
+    const type = ENEMY_TYPES[spawn.type];
+    if (!type) throw new Error(`Tipo de inimigo desconhecido no mapa: ${spawn.type}`);
+    const y = groundHeightAt(spawn.x, spawn.z, spawn.y ?? 0);
+    return new Enemy(type.name, { x: spawn.x, y, z: spawn.z }, type.color);
+}
+
 export class Enemy {
     constructor(name, position, color) {
         this.name = name;
