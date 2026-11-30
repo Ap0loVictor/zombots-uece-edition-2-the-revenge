@@ -313,6 +313,12 @@ O **botão esquerdo do mouse** executa um golpe quando soco ou katana estão equ
 
 `src/game/melee.js` controla seleção e tempo dos golpes; `src/game/melee_view.js` utiliza os braços e mãos de `character_model.js` e constrói a katana com guarda, cabo e lâmina curva facetada. As malhas usam cores sólidas, iluminação e a mesma passagem FPS das armas de fogo. Os buffers são compartilhados entre quadros e liberados com o restante das armas.
 
-Os golpes aplicam o dano descrito em **Vida e combate**: a janela ativa do soco vai de 0,10 a 0,18 s, e a da katana de 0,16 a 0,30 s. Trocar a seleção durante um golpe preserva também seu dano e alcance; pausar cancela o golpe sem reaplicar dano na retomada.
+| Ação                       | Tecla           |
+| -------------------------- | --------------- |
+| Mover                      | `←` `↑` `→` `↓` |
+| Ataque / Atirar            | `X`             |
+| Correr                     | `Shift`      |
+| Pausar / despausar         | `P`             |
+| Voltar ao menu             | `ESC`           |
 
 Verificação manual: recolha a pistola e pressione `F` com ela, depois `Q` e clique esquerdo para a katana, e `Q` e clique esquerdo para o soco. Confira os modelos em repouso, os dois movimentos e sons; volte para 1–4 e teste o golpe rápido. Experimente `M`, pausa/perda de foco durante o golpe e retomada. Confira que manter o mouse ou `F` pressionado não repete golpes e que clicar durante o melee não cria projéteis. Dispare com cada arma até esvaziar o pente, confira a recarga automática e teste `R` com um pente parcial; troque de arma durante a recarga e verifique a preservação da munição. Na escopeta, observe o espalhamento ao disparar em diferentes direções.
