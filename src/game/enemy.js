@@ -1,0 +1,106 @@
+import { Matrix4 } from '../engine/matrix.js';
+import { createAABB, moveAABB } from '../engine/collision.js';
+import { MAX_HEALTH, CONTACT_DAMAGE } from './combat.js';
+
+const HIT_FLASH_DURATION = 0.18;
+
+// Tipos usados no mapa ("enemies" em test_level.json). name casa com as malhas carregadas em game_main.js;
+// color só aparece se o modelo OBJ não estiver disponível.
+export const ENEMY_TYPES = {
+    zumbi: { name: 'Zumbi', color: [0.12, 0.68, 0.22, 1] },
+    robo: { name: 'Robô', color: [0.12, 0.38, 0.9, 1] },
+    zombot: { name: 'Zombot', color: [0.04, 0.04, 0.05, 1] },
+};
+
+// Cria o inimigo de um ponto de nascimento do mapa; o chão é consultado na altura (y) do andar indicado.
+export function createEnemy(spawn, groundHeightAt = () => 0) {
+    const type = ENEMY_TYPES[spawn.type];
+    if (!type) throw new Error(`Tipo de inimigo desconhecido no mapa: ${spawn.type}`);
+    const y = groundHeightAt(spawn.x, spawn.z, spawn.y ?? 0);
+    return new Enemy(type.name, { x: spawn.x, y, z: spawn.z }, type.color);
+}
+
+export class Enemy {
+    constructor(name, position, color) {
+        this.name = name;
+        this.position = { ...position };
+        this.color = color;
+        this.maxHealth = MAX_HEALTH;
+        this.health = this.maxHealth;
+        this.contactDamage = CONTACT_DAMAGE;
+        this.hitFlash = 0;
+        this.speed = 1.1;
+        this.stopDistance = 0;
+        this.halfSize = { x: 0.46, y: 1.05, z: 0.4 };
+        this.yaw = 0;
+    }
+
+    get collider() {
+        return createAABB({ x: this.position.x, y: this.position.y + this.halfSize.y, z: this.position.z }, this.halfSize);
+    }
+
+    get alive() { return this.health > 0; }
+
+    takeDamage(damage) {
+        if (!this.alive || !Number.isFinite(damage) || damage <= 0) return false;
+        this.health = Math.max(0, this.health - damage);
+        this.hitFlash = HIT_FLASH_DURATION;
+        return true;
+    }
+
+    update(dt, target, obstacles, groundHeightAt = () => 0) {
+        if (!this.alive) return;
+        this.hitFlash = Math.max(0, this.hitFlash - dt);
+        this.position.y = groundHeightAt(this.position.x, this.position.z, this.position.y);
+        const dx = target.x - this.position.x;
+        const dz = target.z - this.position.z;
+        const distance = Math.hypot(dx, dz);
+        if (distance === 0) return;
+        this.yaw = Math.atan2(dx, dz);
+        // Encosta no jogador; os AABBs impedem atravessar cenário e outros corpos.
+        const step = Math.min(this.speed * dt, Math.max(0, distance - this.stopDistance));
+        if (step === 0) return;
+        const center = moveAABB(
+            { x: this.position.x, y: this.position.y + this.halfSize.y, z: this.position.z },
+            this.halfSize,
+            { x: dx / distance * step, y: 0, z: dz / distance * step },
+            obstacles,
+        );
+        this.position.x = center.x;
+        this.position.z = center.z;
+        this.position.y = groundHeightAt(this.position.x, this.position.z, this.position.y);
+    }
+
+    draw(mesh, programInfo, elapsed) {
+        if (!this.alive) return;
+        const flash = this.hitFlash / HIT_FLASH_DURATION;
+        // Vermelho suave que desaparece gradualmente, visível também nas partes escuras.
+        mesh.emissive = [0.12 * flash, 0, 0];
+        if (mesh.maxY !== undefined) {
+            const scale = 1.8 / Math.max(mesh.maxY - mesh.minY, 1e-6);
+            mesh.color = [1, 1 - 0.35 * flash, 1 - 0.35 * flash, 1];
+            mesh.modelMatrix = Matrix4.multiply(
+                Matrix4.translation(this.position.x, this.position.y, this.position.z),
+                Matrix4.multiply(Matrix4.rotationY(this.yaw),
+                    Matrix4.multiply(Matrix4.scaling(scale, scale, scale),
+                        Matrix4.translation(-mesh.centerX, -mesh.minY, -mesh.centerZ))),
+            );
+            mesh.draw(programInfo);
+            return;
+        }
+        // Animação ociosa do modelo de fallback.
+        const bob = Math.sin(elapsed * 2 + this.position.x) * 0.035;
+        mesh.color = [
+            this.color[0] + (1 - this.color[0]) * 0.35 * flash,
+            this.color[1] * (1 - 0.35 * flash),
+            this.color[2] * (1 - 0.35 * flash),
+            this.color[3],
+        ];
+        mesh.modelMatrix = Matrix4.multiply(Matrix4.translation(this.position.x, 0.8 + bob, this.position.z),
+            Matrix4.multiply(Matrix4.rotationY(this.yaw), Matrix4.scaling(0.85, 1.55, 0.62)));
+        mesh.draw(programInfo);
+        mesh.modelMatrix = Matrix4.multiply(Matrix4.translation(this.position.x, 1.8 + bob, this.position.z),
+            Matrix4.multiply(Matrix4.rotationY(this.yaw), Matrix4.scaling(0.58, 0.5, 0.58)));
+        mesh.draw(programInfo);
+    }
+}
