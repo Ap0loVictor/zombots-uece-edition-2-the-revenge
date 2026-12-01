@@ -18,6 +18,12 @@ export class AmmoDrops {
         this.meshes = { box: Mesh.box(gl) };
     }
 
+    // Novo jogo: contagem zerada e nenhum pente no chão.
+    reset() {
+        this.kills = 0;
+        this.items = [];
+    }
+
     // Conta as mortes e solta um pente onde morreu o inimigo que completa cada grupo de N.
     registerKills(enemies) {
         let dropped = 0;

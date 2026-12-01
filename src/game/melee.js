@@ -47,6 +47,12 @@ export class MeleeSystem {
 
     cancel() { this.attack = null; }
 
+    // Novo jogo: volta ao soco, sem golpe em andamento.
+    reset() {
+        this.cancel();
+        this.selected = 0;
+    }
+
     draw(programInfo) {
         const index = this.attack?.index ?? this.selected;
         const progress = this.attack ? this.attack.elapsed / MELEE_DEFINITIONS[index].duration : null;
