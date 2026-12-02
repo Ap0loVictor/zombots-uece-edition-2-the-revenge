@@ -1,15 +1,24 @@
 import { Matrix4 } from '../engine/matrix.js';
 import { createAABB, moveAABB } from '../engine/collision.js';
 import { MAX_HEALTH, CONTACT_DAMAGE } from './combat.js';
+import { WALK_SPEED, RUN_SPEED } from './player.js';
 
 const HIT_FLASH_DURATION = 0.18;
 
+// Atributos do robô (mais resistente e mais forte que o zumbi). O Zombot usa o mesmo dano do robô.
+export const ROBOT_HEALTH = 160;
+export const ROBOT_CONTACT_DAMAGE = 15;
+
 // Tipos usados no mapa ("enemies" em test_level.json). name casa com as malhas carregadas em game_main.js;
 // color só aparece se o modelo OBJ não estiver disponível.
+// Velocidades relativas ao jogador: zumbi e Zombot = correndo; robô = ponto médio entre andar e correr.
 export const ENEMY_TYPES = {
-    zumbi: { name: 'Zumbi', color: [0.12, 0.68, 0.22, 1] },
-    robo: { name: 'Robô', color: [0.12, 0.38, 0.9, 1] },
-    zombot: { name: 'Zombot', color: [0.04, 0.04, 0.05, 1] },
+    zumbi: { name: 'Zumbi', color: [0.12, 0.68, 0.22, 1],
+        speed: (WALK_SPEED + RUN_SPEED)/2, maxHealth: MAX_HEALTH, contactDamage: CONTACT_DAMAGE },
+    robo: { name: 'Robô', color: [0.12, 0.38, 0.9, 1],
+        speed: WALK_SPEED, maxHealth: ROBOT_HEALTH, contactDamage: ROBOT_CONTACT_DAMAGE },
+    zombot: { name: 'Zombot', color: [0.04, 0.04, 0.05, 1],
+        speed: (WALK_SPEED + RUN_SPEED)/2, maxHealth: MAX_HEALTH, contactDamage: ROBOT_CONTACT_DAMAGE },
 };
 
 // Cria o inimigo de um ponto de nascimento do mapa; o chão é consultado na altura (y) do andar indicado.
@@ -17,19 +26,20 @@ export function createEnemy(spawn, groundHeightAt = () => 0) {
     const type = ENEMY_TYPES[spawn.type];
     if (!type) throw new Error(`Tipo de inimigo desconhecido no mapa: ${spawn.type}`);
     const y = groundHeightAt(spawn.x, spawn.z, spawn.y ?? 0);
-    return new Enemy(type.name, { x: spawn.x, y, z: spawn.z }, type.color);
+    return new Enemy(type.name, { x: spawn.x, y, z: spawn.z }, type.color, type);
 }
 
 export class Enemy {
-    constructor(name, position, color) {
+    // stats (opcional): { speed, maxHealth, contactDamage }. Sem ele valem os padrões antigos.
+    constructor(name, position, color, stats = {}) {
         this.name = name;
         this.position = { ...position };
         this.color = color;
-        this.maxHealth = MAX_HEALTH;
+        this.maxHealth = stats.maxHealth ?? MAX_HEALTH;
         this.health = this.maxHealth;
-        this.contactDamage = CONTACT_DAMAGE;
+        this.contactDamage = stats.contactDamage ?? CONTACT_DAMAGE;
         this.hitFlash = 0;
-        this.speed = 1.1;
+        this.speed = stats.speed ?? 1.1;
         this.stopDistance = 0;
         this.halfSize = { x: 0.46, y: 1.05, z: 0.4 };
         this.yaw = 0;

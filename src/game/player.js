@@ -3,6 +3,10 @@ import { FPSCamera } from '../engine/camera.js';
 import { createAABB, moveAABB } from '../engine/collision.js';
 import { MAX_HEALTH, INVULNERABILITY_DURATION } from './combat.js';
 
+// Velocidades do jogador (m/s). Os inimigos usam estes valores como referência (ver ENEMY_TYPES em enemy.js).
+export const WALK_SPEED = 3;
+export const RUN_SPEED = 5.5;
+
 export class Player {
     constructor(spawn, mesh) {
         this.position = { x: spawn.x, y: spawn.y, z: spawn.z };
@@ -13,8 +17,8 @@ export class Player {
         this.camera = new FPSCamera();
         this.camera.yaw = spawn.yaw ?? 0;
         this.eyeHeight = 1.6;
-        this.walkSpeed = 3;
-        this.runSpeed = 5.5;
+        this.walkSpeed = WALK_SPEED;
+        this.runSpeed = RUN_SPEED;
         this.maxStep = 0.5;       // maior degrau que dá para subir (meio-fio ≈ 0,12; degrau de escada ≈ 0,28)
         this.stepSmoothing = 30;  // quão rápido o corpo acompanha o desnível (1/s)
         this.verticalVelocity = 0;

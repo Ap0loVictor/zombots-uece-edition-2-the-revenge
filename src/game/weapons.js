@@ -26,7 +26,7 @@ export const WEAPON_DEFINITIONS = [
             { side: -1, point: [2.60, .65, 1.45], roll: -1.25 }],
         muzzle: [13.861917, 1.788772, 1.764079] },
     { id: 'sniper', name: 'Sniper', file: 'armasniper.obj', key: 'Digit4', sound: 'sniper',
-        magazineSize: 5, reloadDuration: 2.8, shotInterval: 1.2, damage: 120,
+        magazineSize: 5, reloadDuration: 2.8, shotInterval: 1.2, damage: 160,
         offset: [0.16, -0.32, -0.82], scale: 0.05, yaw: Math.PI / 2,
         grips: [{ side: 1, point: [-3.15, -.10, 1.85], pitch: -.25 },
             { side: -1, point: [2.65, .45, 1.45], roll: -1.25 }],
