@@ -46,6 +46,13 @@ export class Player {
         return true;
     }
 
+    heal(amount) {
+        if (!this.alive || !Number.isFinite(amount) || amount <= 0) return 0;
+        const restored = Math.min(amount, this.maxHealth - this.health);
+        this.health += restored;
+        return restored;
+    }
+
     // groundHeightAt(x, z, y) devolve a altura do chão no ponto para quem está na altura y.
     update(input, dt, colliders, groundHeightAt = () => 0) {
         if (!this.alive) return;

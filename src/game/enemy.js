@@ -8,6 +8,7 @@ const HIT_FLASH_DURATION = 0.18;
 // Atributos do robô (mais resistente e mais forte que o zumbi). O Zombot usa o mesmo dano do robô.
 export const ROBOT_HEALTH = 160;
 export const ROBOT_CONTACT_DAMAGE = 15;
+export const SCIENTIST_HEALTH = 800;
 
 // Tipos usados no mapa ("enemies" em test_level.json). name casa com as malhas carregadas em game_main.js;
 // color só aparece se o modelo OBJ não estiver disponível.
@@ -21,9 +22,17 @@ export const ENEMY_TYPES = {
         speed: (WALK_SPEED + RUN_SPEED)/2, maxHealth: MAX_HEALTH, contactDamage: ROBOT_CONTACT_DAMAGE },
 };
 
+// Chefe final: aguenta bastante dano, corre atrás do jogador e causa mais dano ao contato.
+export const SCIENTIST_TYPE = {
+    name: 'O Cientista', color: [0.48, 0.12, 0.12, 1],
+    speed: WALK_SPEED + (RUN_SPEED - WALK_SPEED) * 0.7,
+    maxHealth: SCIENTIST_HEALTH, contactDamage: 25, modelHeight: 2.2,
+    halfSize: { x: 0.8, y: 1.15, z: 0.6 },
+};
+
 // Cria o inimigo de um ponto de nascimento do mapa; o chão é consultado na altura (y) do andar indicado.
 export function createEnemy(spawn, groundHeightAt = () => 0) {
-    const type = ENEMY_TYPES[spawn.type];
+    const type = spawn.type === 'cientista' ? SCIENTIST_TYPE : ENEMY_TYPES[spawn.type];
     if (!type) throw new Error(`Tipo de inimigo desconhecido no mapa: ${spawn.type}`);
     const y = groundHeightAt(spawn.x, spawn.z, spawn.y ?? 0);
     return new Enemy(type.name, { x: spawn.x, y, z: spawn.z }, type.color, type);
@@ -38,10 +47,11 @@ export class Enemy {
         this.maxHealth = stats.maxHealth ?? MAX_HEALTH;
         this.health = this.maxHealth;
         this.contactDamage = stats.contactDamage ?? CONTACT_DAMAGE;
+        this.modelHeight = stats.modelHeight ?? 1.8;
         this.hitFlash = 0;
         this.speed = stats.speed ?? 1.1;
         this.stopDistance = 0;
-        this.halfSize = { x: 0.46, y: 1.05, z: 0.4 };
+        this.halfSize = stats.halfSize ?? { x: 0.46, y: 1.05, z: 0.4 };
         this.yaw = 0;
     }
 
@@ -87,7 +97,7 @@ export class Enemy {
         // Vermelho suave que desaparece gradualmente, visível também nas partes escuras.
         mesh.emissive = [0.12 * flash, 0, 0];
         if (mesh.maxY !== undefined) {
-            const scale = 1.8 / Math.max(mesh.maxY - mesh.minY, 1e-6);
+            const scale = this.modelHeight / Math.max(mesh.maxY - mesh.minY, 1e-6);
             mesh.color = [1, 1 - 0.35 * flash, 1 - 0.35 * flash, 1];
             mesh.modelMatrix = Matrix4.multiply(
                 Matrix4.translation(this.position.x, this.position.y, this.position.z),
