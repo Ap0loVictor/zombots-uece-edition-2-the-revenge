@@ -44,6 +44,12 @@
         #health-hint { min-height: 14px; margin-top: 7px; font-size: 10px; color: #ffb3ab; }
         #damage-flash { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 100px #ed473c66; }
         #objective { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); padding: 8px 16px; border-radius: 6px; background: #0b131bb3; color: #bcd8ff; font: 600 13px system-ui, sans-serif; letter-spacing: .05em; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+        #boss-health { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); width: min(460px, 72vw); padding: 9px 12px; border: 1px solid #b64a405c; border-radius: 5px; background: #140b0be0; color: #fff0e9; text-shadow: 0 1px 4px #000; }
+        .boss-health-heading { display: flex; justify-content: space-between; margin-bottom: 6px; font: 700 10px ui-monospace, monospace; letter-spacing: .16em; }
+        #boss-health-count { color: #e4c5bb; letter-spacing: .04em; }
+        .boss-health-track { height: 8px; overflow: hidden; border: 1px solid #8a3838; background: #291719; }
+        #boss-health-bar { width: 100%; height: 100%; transform-origin: left; background: linear-gradient(90deg, #b3222d, #ed6248); transition: transform .12s linear, background .2s; }
+        #boss-health[data-low="true"] #boss-health-bar { background: #ff312f; }
         #prompt { position: absolute; left: 50%; bottom: 26%; transform: translateX(-50%); padding: 9px 18px; border-radius: 6px; background: #0b131bb3; color: #ffe9a8; font: 600 14px system-ui, sans-serif; letter-spacing: .06em; text-shadow: 0 1px 3px #000; }
         #crosshair { position: fixed; left: 50%; top: 50%; width: 5px; height: 5px; transform: translate(-50%, -50%); background: #fff; border-radius: 50%; box-shadow: 0 0 2px 1px #0008; pointer-events: none; }
 
@@ -175,6 +181,10 @@
             <div id="ammo-hint"></div>
         </div>
         <div id="objective" hidden role="status"></div>
+        <div id="boss-health" hidden role="progressbar" aria-label="Vida de O Cientista" aria-valuemin="0" aria-valuemax="800" aria-valuenow="800">
+            <div class="boss-health-heading"><span>O CIENTISTA</span><span id="boss-health-count">800 / 800</span></div>
+            <div class="boss-health-track" aria-hidden="true"><div id="boss-health-bar"></div></div>
+        </div>
         <div id="prompt" hidden role="status"></div>
         <div id="health" hidden role="progressbar" aria-label="Vida do jogador" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
             <span class="health-label">VIDA</span>
