@@ -2,6 +2,7 @@ import { Matrix4 } from '../engine/matrix.js';
 import { createAABB, moveAABB } from '../engine/collision.js';
 import { MAX_HEALTH, CONTACT_DAMAGE } from './combat.js';
 import { WALK_SPEED, RUN_SPEED } from './player.js';
+import { applyDifficulty } from './difficulty.js';
 
 const HIT_FLASH_DURATION = 0.18;
 
@@ -31,11 +32,11 @@ export const SCIENTIST_TYPE = {
 };
 
 // Cria o inimigo de um ponto de nascimento do mapa; o chão é consultado na altura (y) do andar indicado.
-export function createEnemy(spawn, groundHeightAt = () => 0) {
+export function createEnemy(spawn, groundHeightAt = () => 0, difficulty = 'normal') {
     const type = spawn.type === 'cientista' ? SCIENTIST_TYPE : ENEMY_TYPES[spawn.type];
     if (!type) throw new Error(`Tipo de inimigo desconhecido no mapa: ${spawn.type}`);
     const y = groundHeightAt(spawn.x, spawn.z, spawn.y ?? 0);
-    return new Enemy(type.name, { x: spawn.x, y, z: spawn.z }, type.color, type);
+    return applyDifficulty(new Enemy(type.name, { x: spawn.x, y, z: spawn.z }, type.color, type), difficulty);
 }
 
 export class Enemy {

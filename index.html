@@ -138,6 +138,15 @@
         .menu-panel .back { margin-top: 28px; }
         .menu-panel[data-view="credits"] { text-align: center; }
 
+        .difficulty-list { display: grid; gap: 10px; }
+        .difficulty-option { display: grid; gap: 4px; padding: 16px 18px; text-align: left; background: #ffffff14; border: 1px solid #ffffff2e; }
+        .difficulty-option:hover:not(:disabled) { background: #ffffff26; }
+        .difficulty-option strong { font-size: 17px; letter-spacing: .14em; text-transform: uppercase; }
+        .difficulty-option span { font-size: 12px; font-weight: 400; color: #c2cdd6; }
+        .difficulty-easy { border-left: 4px solid #8de4af; }
+        .difficulty-normal { border-left: 4px solid #f4d35e; }
+        .difficulty-hard { border-left: 4px solid #ff675c; }
+
         .setting { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 16px; padding: 14px 0; border-bottom: 1px solid #ffffff14; }
         .setting label { font-size: 14px; }
         .setting output { font: 600 13px ui-monospace, monospace; color: #ffb3ab; }
@@ -212,6 +221,12 @@
             <p class="menu-message" data-menu-message role="alert" hidden></p>
             <p class="menu-hint">Teclado e mouse · o cursor será capturado</p>
             <p class="menu-footer">Computação Gráfica - Uece</p>
+        </section>
+
+        <section class="menu-view menu-panel" data-view="difficulty" aria-labelledby="difficulty-title" hidden>
+            <h2 id="difficulty-title">Dificuldade</h2>
+            <div class="difficulty-list" data-render="difficulty"></div>
+            <button type="button" class="secondary back" data-back>Voltar</button>
         </section>
 
         <section class="menu-view menu-panel" data-view="settings" aria-labelledby="settings-title" hidden>

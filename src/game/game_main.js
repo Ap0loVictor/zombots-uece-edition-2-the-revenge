@@ -19,6 +19,7 @@ import { WeaponPickups, pickupDistance } from './pickups.js';
 import { GAME_CLEAR_COLOR, MENU_CLEAR_COLOR, VIEWMODEL_AMBIENT, VIEWMODEL_LIGHT_SCALE, gameLighting, menuLighting } from './lighting.js';
 import { MenuCamera } from './menu_camera.js';
 import { MenuController } from './menu.js';
+import { DEFAULT_DIFFICULTY, getDifficulty } from './difficulty.js';
 import { EndScreens } from './end_screens.js';
 import { DEFAULT_SETTINGS, fovRadians, loadSettings, lookSpeedFor, saveSettings } from './settings.js';
 
@@ -29,6 +30,7 @@ export class Game {
         this.state = 'loading';
         this.menuCamera = new MenuCamera();
         this.settings = { ...DEFAULT_SETTINGS };
+        this.difficulty = DEFAULT_DIFFICULTY;       // escolhida no menu ao clicar em Jogar
         this.notice = { text: '', remaining: 0 };   // aviso curto na tela (ver notify)
         this.run = { time: 0, kills: 0 };            // resumo da partida para as telas de fim
         this.events = new AbortController();
@@ -43,7 +45,7 @@ export class Game {
         this.menu = new MenuController(this.ui.menu, {
             settings: this.settings,
             onSettingsChange: settings => this.updateSettings(settings),
-            onStart: () => this.enter(),
+            onStart: difficulty => this.start(difficulty),
         });
         if (this.ui.deathScreen && this.ui.victoryScreen) {
             this.endScreens = new EndScreens({ death: this.ui.deathScreen, victory: this.ui.victoryScreen }, {
@@ -119,6 +121,16 @@ export class Game {
 
         this.lastTime = performance.now();
         this.animationFrame = requestAnimationFrame(this.frame);
+    }
+
+    // Jogar: com dificuldade escolhida, recomeça a partida (os inimigos nascem com os valores dela);
+    // Continuar (pausa) chega sem dificuldade e só retoma.
+    start(difficulty) {
+        if (difficulty && this.state === 'ready') {
+            this.difficulty = getDifficulty(difficulty).id;
+            this.newRun();
+        }
+        this.enter();
     }
 
     enter() {
@@ -339,7 +351,7 @@ export class Game {
 
     // Cria inimigos a partir de pontos { type, x, y, z } (ver ENEMY_TYPES).
     spawnEnemies(spawns) {
-        for (const spawn of spawns) this.enemies.push(createEnemy(spawn, this.groundHeightAt));
+        for (const spawn of spawns) this.enemies.push(createEnemy(spawn, this.groundHeightAt, this.difficulty));
     }
 
     spawnBoss() {

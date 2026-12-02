@@ -1,9 +1,10 @@
 import { DEFAULT_SETTINGS, SETTINGS_SPEC, sanitizeSettings } from './settings.js';
 import { CONTROL_GROUPS, CONTROL_TIPS, CREDITS, LORE } from './menu_content.js';
+import { DEFAULT_DIFFICULTY, DIFFICULTIES } from './difficulty.js';
 
 // Menu principal e de pausa. É HTML/CSS comum: nada aqui desenha a cena (isso é só do WebGL).
 // A marcação fica em index.html; este módulo liga os eventos e preenche Controles, Lore e Créditos.
-export const MENU_VIEWS = ['home', 'settings', 'lore', 'controls', 'credits'];
+export const MENU_VIEWS = ['home', 'difficulty', 'settings', 'lore', 'controls', 'credits'];
 
 function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -84,7 +85,9 @@ export class MenuController {
         this.root.scrollTop = 0;
         if (focus && this.isOpen) {
             // preventScroll: em painéis longos (Controles) o foco no botão do fim não pode esconder o topo.
-            node.querySelector('button:not(:disabled), input')?.focus({ preventScroll: true });
+            // Na escolha de dificuldade o foco já começa no Normal.
+            const preferred = view === 'difficulty' ? node.querySelector(`[data-difficulty="${DEFAULT_DIFFICULTY}"]`) : null;
+            (preferred ?? node.querySelector('button:not(:disabled), input'))?.focus({ preventScroll: true });
         }
     }
 
@@ -93,7 +96,11 @@ export class MenuController {
     onClick(event) {
         const button = event.target.closest('button');
         if (!button || button.disabled) return;
-        if (button.dataset.action === 'start') this.onStart();
+        if (button.dataset.action === 'start') {
+            // Continuar (pausa) retoma direto; Jogar abre a escolha de dificuldade.
+            if (this.paused) this.onStart();
+            else this.show('difficulty');
+        } else if (button.dataset.difficulty) this.onStart(button.dataset.difficulty);
         else if (button.dataset.action === 'reset-settings') this.resetSettings();
         else if (button.dataset.open) this.show(button.dataset.open);
         else if ('back' in button.dataset) this.show('home');
@@ -158,6 +165,15 @@ export class MenuController {
     // ---------- conteúdo ----------
 
     renderContent() {
+        const choices = this.root.querySelector('[data-render="difficulty"]');
+        for (const { id, label, description } of Object.values(DIFFICULTIES)) {
+            const button = element('button', `difficulty-option difficulty-${id}`);
+            button.type = 'button';
+            button.dataset.difficulty = id;
+            button.append(element('strong', '', label), element('span', '', description));
+            choices.append(button);
+        }
+
         const controls = this.root.querySelector('[data-render="controls"]');
         for (const group of CONTROL_GROUPS) {
             const section = element('section', 'control-group');
