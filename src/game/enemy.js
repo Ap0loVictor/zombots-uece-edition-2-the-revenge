@@ -38,10 +38,6 @@ export function createEnemy(spawn, groundHeightAt = () => 0, difficulty = 'norma
     const y = groundHeightAt(spawn.x, spawn.z, spawn.y ?? 0);
     return applyDifficulty(new Enemy(type.name, { x: spawn.x, y, z: spawn.z }, type.color, type), difficulty);
 }
-    if (!type) throw new Error(`Tipo de inimigo desconhecido no mapa: ${spawn.type}`);
-    const y = groundHeightAt(spawn.x, spawn.z, spawn.y ?? 0);
-    return applyDifficulty(new Enemy(type.name, { x: spawn.x, y, z: spawn.z }, type.color, type), difficulty);
-}
 
 export class Enemy {
     // stats (opcional): { speed, maxHealth, contactDamage }. Sem ele valem os padrões antigos.
