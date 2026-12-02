@@ -10,6 +10,7 @@ import { WeaponSystem } from './weapons.js';
 import { GameAudio } from '../engine/audio.js';
 import { createEnemy } from './enemy.js';
 import { AMMO_RULES, AmmoDrops } from './ammo_drops.js';
+import { HealthDrops } from './health_drops.js';
 import { PhaseManager } from './phases.js';
 import { OBJLoader } from '../engine/obj_loader.js';
 import { applyLighting } from '../engine/lighting.js';
@@ -68,17 +69,18 @@ export class Game {
         const helmetSpot = level.helmet;
         this.helmet = new Helmet(this.gl, helmetSpot, this.groundHeightAt(helmetSpot.x, helmetSpot.z, level.spawn.y));
         this.applySettings();
-        const [weapons, zombieMesh, robotMesh, zombotMesh] = await Promise.all([
+        const [weapons, zombieMesh, robotMesh, zombotMesh, scientistMesh] = await Promise.all([
             WeaponSystem.load(this.gl),
             OBJLoader.load(this.gl, new URL('../../assets/enemies/zumbi_zomot/zumbi_zomot.obj', import.meta.url)),
             OBJLoader.load(this.gl, new URL('../../assets/enemies/robo/robo.obj', import.meta.url)),
             OBJLoader.load(this.gl, new URL('../../assets/enemies/zombot/zombot.obj', import.meta.url)),
+            OBJLoader.load(this.gl, new URL('../../assets/enemies/cientista/cientista.obj', import.meta.url)),
         ]);
         this.weapons = weapons;
         this.weaponPickups = new WeaponPickups(level.weaponPickups, weapons, this.groundHeightAt);
         // Projéteis brilham no escuro.
         this.weapons.bulletMesh.emissive = [1, 0.8, 0.35];
-        this.enemyMeshes = { Zumbi: zombieMesh, 'Robô': robotMesh, Zombot: zombotMesh };
+        this.enemyMeshes = { Zumbi: zombieMesh, 'Robô': robotMesh, Zombot: zombotMesh, 'O Cientista': scientistMesh };
         this.audio = new GameAudio();
         this.applySettings();
         this.weapons.onShoot = weapon => this.audio.play(weapon.sound);
@@ -86,7 +88,10 @@ export class Game {
         // Munição limitada: pentes guardados + drops dos inimigos. Os inimigos nascem conforme as fases.
         this.weapons.magazines = AMMO_RULES.startingMagazines;
         this.ammoDrops = new AmmoDrops(this.gl);
+        this.healthDrops = new HealthDrops(this.gl);
         this.enemies = [];
+        this.boss = null;
+        this.bossSpawned = false;
         if (level.colliders.some(box => intersectsAABB(this.player.collider, box))) {
             throw new Error('A posição inicial do jogador está dentro de um obstáculo.');
         }
@@ -155,6 +160,7 @@ export class Game {
             this.updateAmmoHUD();
             this.updateHealthHUD();
             this.updateObjective();
+            this.updateBossHUD();
             this.ui.status.textContent = 'EM JOGO';
         } else if (this.state === 'playing') {
             this.state = 'paused';
@@ -165,6 +171,7 @@ export class Game {
             this.ui.status.textContent = 'PAUSADO';
             this.menu?.open({ paused: true });
             this.updateHealthHUD();
+            this.updateBossHUD();
         }
     }
 
@@ -184,6 +191,7 @@ export class Game {
         if (this.ui.ammo) this.ui.ammo.hidden = true;
         if (this.ui.prompt) this.ui.prompt.hidden = true;
         if (this.ui.objective) this.ui.objective.hidden = true;
+        if (this.ui.bossHealth) this.ui.bossHealth.hidden = true;
         this.updateHealthHUD();
     }
 
@@ -191,6 +199,7 @@ export class Game {
     hideHUD() {
         this.ui.hud.hidden = true;
         this.ui.crosshair.hidden = true;
+        if (this.ui.bossHealth) this.ui.bossHealth.hidden = true;
         if (this.ui.damageFlash) this.ui.damageFlash.hidden = true;
     }
 
@@ -214,8 +223,11 @@ export class Game {
         this.helmet.reset();
         this.weapons.reset(AMMO_RULES.startingMagazines);
         this.ammoDrops.reset();
+        this.healthDrops.reset();
         level.lockDoors();
         this.enemies = [];
+        this.boss = null;
+        this.bossSpawned = false;
         this.interactionTarget = null;
         this.notice = { text: '', remaining: 0 };
         this.run = { time: 0, kills: 0 };
@@ -283,10 +295,15 @@ export class Game {
         this.run.time += dt;
         this.run.kills += defeated.length;
         if (defeated.length && this.phases?.current?.dropsAmmo) this.ammoDrops?.registerKills(defeated);
+        if (defeated.length) this.healthDrops?.registerKills(defeated);
         this.phases?.update(dt);
+        if (this.phases?.finished && !this.bossSpawned) this.spawnBoss();
         if (this.ammoDrops?.update(this.player, this.weapons)) this.notify('+1 pente de munição');
+        const restored = this.healthDrops?.update(this.player) ?? 0;
+        if (restored) this.notify(`+${restored} de vida`);
         this.notice.remaining = Math.max(0, this.notice.remaining - dt);
         this.updateObjective();
+        this.updateBossHUD();
         this.updateAmmoHUD();
         const held = this.weapons.showingMelee ? this.weapons.melee.equipped.name : `${this.weapons.selected + 1} · ${this.weapons.equipped.name}`;
         this.ui.status.textContent = `${held} · Q / F: ${this.weapons.melee.equipped.name} · SOM ${this.audio.muted ? 'DESLIGADO' : 'LIGADO'}`;
@@ -301,7 +318,7 @@ export class Game {
         applyContactDamage(this.player, this.enemies);
         this.updateHealthHUD();
         if (!this.player.alive) this.die();
-        else if (this.phases?.finished) this.win();
+        else if (this.phases?.finished && !this.boss?.alive) this.win();
     }
 
     // Resumo mostrado nas telas de fim (ver end_screens.js).
@@ -337,6 +354,14 @@ export class Game {
         for (const spawn of spawns) this.enemies.push(createEnemy(spawn, this.groundHeightAt, this.difficulty));
     }
 
+    spawnBoss() {
+        this.bossSpawned = true;
+        // Canteiro circular com três árvores: nasce perto da árvore central, sem sobrepor o tronco.
+        this.spawnEnemies([{ type: 'cientista', x: -34, z: 3.2 }]);
+        this.boss = this.enemies.find(enemy => enemy.name === 'O Cientista');
+        this.notify('O Cientista apareceu. Derrote-o!', 5);
+    }
+
     // Aviso curto no centro da tela (usa o mesmo espaço da dica de interação).
     notify(text, seconds = 3) {
         this.notice = { text, remaining: seconds };
@@ -345,8 +370,22 @@ export class Game {
     updateObjective() {
         const objective = this.ui.objective;
         if (!objective || !this.phases) return;
-        objective.textContent = this.phases.objective();
+        objective.textContent = this.boss?.alive ? 'Derrote O Cientista' : this.phases.objective();
         objective.hidden = this.state !== 'playing';
+    }
+
+    updateBossHUD() {
+        const panel = this.ui.bossHealth;
+        if (!panel) return;
+        const active = this.state === 'playing' && this.boss?.alive;
+        panel.hidden = !active;
+        if (!active) return;
+        const ratio = this.boss.health / this.boss.maxHealth;
+        this.ui.bossHealthCount.textContent = `${this.boss.health} / ${this.boss.maxHealth}`;
+        this.ui.bossHealthBar.style.transform = `scaleX(${ratio})`;
+        panel.dataset.low = String(ratio <= 0.3);
+        panel.setAttribute('aria-valuenow', String(this.boss.health));
+        panel.setAttribute('aria-valuemax', String(this.boss.maxHealth));
     }
 
     updateHealthHUD() {
@@ -436,6 +475,7 @@ export class Game {
         this.helmet.draw(this.programInfo, camera);
         this.weaponPickups.draw(this.programInfo, elapsed);
         this.ammoDrops.draw(this.programInfo, elapsed);
+        this.healthDrops.draw(this.programInfo, elapsed);
         this.player.draw(this.programInfo);
         this.weapons.drawProjectiles(this.programInfo);
         // Passagem FPS: armas e braços são desenhados em coordenadas de câmera (u_view = identidade),
@@ -464,6 +504,7 @@ export class Game {
         this.level?.dispose();
         this.helmet?.dispose();
         this.ammoDrops?.dispose();
+        this.healthDrops?.dispose();
         this.player?.mesh.dispose();
         Object.values(this.enemyMeshes ?? {}).forEach(mesh => mesh.dispose());
         this.weapons?.dispose();
