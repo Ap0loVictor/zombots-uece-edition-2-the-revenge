@@ -108,7 +108,7 @@ export const PHASE_TYPES = { clear: ClearBuildingPhase, waves: WavePhase };
 // Definição das fases, em ordem. As próximas fases entram aqui.
 export const STAGES = [
     { type: 'clear', id: 'nc2a', name: 'NC2A', building: 'NC2A', dropsAmmo: true },
-    { type: 'waves', id: 'campus', name: 'Campus', spawnGroup: 'campus', perType: 10, maxAlive: 8,
+    { type: 'waves', id: 'campus', name: 'Campus', spawnGroup: 'campus', perType: 10, maxAlive: 8, unlocks: ['katana'],
         interval: 2.5, minDistance: 16, dropsAmmo: true },
 ];
 
@@ -118,7 +118,9 @@ export class PhaseManager {
         this.phases = definitions.map(definition => {
             const Phase = PHASE_TYPES[definition.type];
             if (!Phase) throw new Error(`Tipo de fase desconhecido: ${definition.type}`);
-            return new Phase(definition);
+            const phase = new Phase(definition);
+            phase.unlocks = definition.unlocks ?? [];   // o que esta fase libera ao começar (ver Game.grantUnlock)
+            return phase;
         });
         this.index = -1;
         this.finished = false;
@@ -141,6 +143,7 @@ export class PhaseManager {
             return;
         }
         this.current.enter(this.game);
+        for (const id of this.current.unlocks ?? []) this.game.grantUnlock?.(id);
     }
 
     update(dt) {

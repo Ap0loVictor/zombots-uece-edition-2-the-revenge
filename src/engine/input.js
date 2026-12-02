@@ -1,12 +1,20 @@
 const MOVEMENT_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD',
     'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space', 'KeyM', 'KeyQ', 'KeyF', 'KeyR', 'KeyE']);
 
+// A roda do mouse vira os "botões" WheelUp / WheelDown (um clique por giro), lidos com consumePress.
+// Giros pequenos (trackpad, roda de alta resolução) se acumulam até WHEEL_THRESHOLD; WHEEL_COOLDOWN (ms)
+// evita passar por várias armas com um único gesto.
+const WHEEL_THRESHOLD = 50;
+const WHEEL_COOLDOWN = 120;
+
 export class InputHandler {
     constructor(canvas, { onLockChange, onPause, onError }) {
         this.canvas = canvas;
         this.keys = new Set();
         this.pressed = new Set();
         this.mouse = { x: 0, y: 0 };
+        this.wheel = 0;
+        this.lastWheel = -Infinity;
         this.events = new AbortController();
         const options = { signal: this.events.signal };
         this.onError = onError;
@@ -34,6 +42,11 @@ export class InputHandler {
         document.addEventListener('mouseup', event => {
             if (event.button === 0) this.keys.delete('MouseLeft');
         }, options);
+        document.addEventListener('wheel', event => {
+            if (!this.locked) return;
+            event.preventDefault();   // não rola a página
+            this.addWheel(event.deltaY * (event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? 800 : 1), event.timeStamp);
+        }, { ...options, passive: false });
         document.addEventListener('mousemove', event => {
             if (this.locked) {
                 this.mouse.x += event.movementX;
@@ -84,6 +97,17 @@ export class InputHandler {
         return pressed;
     }
 
+    // delta > 0 (girar para baixo) → WheelDown; delta < 0 (para cima) → WheelUp.
+    addWheel(delta, now = performance.now()) {
+        this.wheel += delta;
+        if (Math.abs(this.wheel) < WHEEL_THRESHOLD) return;
+        const code = this.wheel > 0 ? 'WheelDown' : 'WheelUp';
+        this.wheel = 0;
+        if (now - this.lastWheel < WHEEL_COOLDOWN) return;
+        this.lastWheel = now;
+        this.pressed.add(code);
+    }
+
     getMouseDelta() {
         const delta = this.mouse;
         this.mouse = { x: 0, y: 0 };
@@ -94,6 +118,7 @@ export class InputHandler {
         this.keys.clear();
         this.pressed.clear();
         this.mouse = { x: 0, y: 0 };
+        this.wheel = 0;
     }
 
     dispose() {
