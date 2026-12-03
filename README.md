@@ -1,8 +1,14 @@
 # ZOMBOTS — UECE Edition 2: The Revenge
 
+[![Capa de ZOMBOTS — UECE Edition 2: The Revenge](assets/images/zombots-cover.webp)](https://www.youtube.com/watch?v=Ki6za7ybf6M)
+
 **Um jogo de sobrevivência em primeira pessoa desenvolvido para a disciplina de Computação Gráfica da Universidade Estadual do Ceará (UECE).**
 
 [**JOGAR ONLINE**](https://ap0lovictor.github.io/zombots-uece-edition-2-the-revenge/)
+
+## Vídeo de demonstração
+
+[Assistir ao vídeo no YouTube](https://www.youtube.com/watch?v=Ki6za7ybf6M)
 
 ---
 

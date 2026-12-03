@@ -82,6 +82,12 @@ export class Game {
         this.weapons.bulletMesh.emissive = [1, 0.8, 0.35];
         this.enemyMeshes = { Zumbi: zombieMesh, 'Robô': robotMesh, Zombot: zombotMesh, 'O Cientista': scientistMesh };
         this.audio = new GameAudio();
+        this.bindPlayerAudio();
+        this.helmet.onPickup = () => this.audio.play('pickup');
+        // O navegador libera áudio automático depois do primeiro gesto do usuário.
+        document.addEventListener('pointerdown', () => {
+            if (!this.over && !this.boss?.alive) this.audio.playLoop('ambience');
+        }, { once: true, signal: this.events.signal });
         this.applySettings();
         this.weapons.onShoot = weapon => this.audio.play(weapon.sound);
         this.weapons.melee.onSwing = weapon => this.audio.play(weapon.sound);
@@ -126,6 +132,7 @@ export class Game {
     // Jogar: com dificuldade escolhida, recomeça a partida (os inimigos nascem com os valores dela);
     // Continuar (pausa) chega sem dificuldade e só retoma.
     start(difficulty) {
+        if (!this.boss?.alive) this.audio?.playLoop?.('ambience');
         if (difficulty && this.state === 'ready') {
             this.difficulty = getDifficulty(difficulty).id;
             this.newRun();
@@ -146,7 +153,8 @@ export class Game {
 
     setPlaying(playing) {
         this.audio?.setPlaying(playing && !this.over);
-        if (playing && this.boss?.alive) this.audio?.playLoop('boss');
+        if (playing) this.audio?.playLoop?.(this.boss?.alive ? 'boss' : 'ambience');
+        else if (!this.over && !this.boss?.alive) this.audio?.playLoop?.('ambience');
         if (!playing) this.weapons?.melee.cancel();
         if (this.over) {
             if (playing) this.input?.unlock();
@@ -207,6 +215,7 @@ export class Game {
     // Menu inicial (sem "Pausado"): o campus volta a girar ao fundo.
     openMainMenu() {
         this.state = 'ready';
+        if (!this.boss?.alive) this.audio?.playLoop?.('ambience');
         this.endScreens?.hide();
         this.hideHUD();
         this.ui.status.textContent = 'MENU';
@@ -218,6 +227,7 @@ export class Game {
     newRun() {
         const level = this.level;
         this.player = new Player(level.spawn, this.player.mesh);
+        this.bindPlayerAudio();
         this.player.position.y = this.groundHeightAt(this.player.position.x, this.player.position.z);
         this.player.syncCamera();
         this.applySettings();
@@ -234,6 +244,10 @@ export class Game {
         this.run = { time: 0, kills: 0 };
         this.phases = new PhaseManager(this);
         this.phases.start();
+    }
+
+    bindPlayerAudio() {
+        if (this.player && this.audio) this.player.onDamage = () => this.audio.play('damage');
     }
 
     // "Tentar novamente" na tela de morte: recomeça do zero e já entra no jogo (o clique captura o mouse).
@@ -284,8 +298,9 @@ export class Game {
 
     update(dt) {
         if (!this.player.alive) return;
-        this.audio.update(dt);
-        if (this.boss?.alive) this.audio.playLoop('boss');
+        this.audio?.update?.(dt);
+        if (this.boss?.alive) this.audio?.playLoop?.('boss');
+        else if (!this.bossSpawned) this.audio?.playLoop?.('ambience');
         // Ambos os lados recebem os mesmos AABBs, portanto ninguém atravessa o outro.
         this.player.update(this.input, dt, [...this.level.colliders, ...this.enemies.map(enemy => enemy.collider)], this.groundHeightAt);
         if (this.input.consumePress('KeyM')) this.audio.toggleMute();
@@ -301,9 +316,16 @@ export class Game {
         if (defeated.length) this.healthDrops?.registerKills(defeated);
         this.phases?.update(dt);
         if (this.phases?.finished && !this.bossSpawned) this.spawnBoss();
-        if (this.ammoDrops?.update(this.player, this.weapons)) this.notify('+1 pente de munição');
+        const ammoCollected = this.ammoDrops?.update(this.player, this.weapons) ?? 0;
+        if (ammoCollected) {
+            this.notify('+1 pente de munição');
+            this.audio.play('pickup');
+        }
         const restored = this.healthDrops?.update(this.player) ?? 0;
-        if (restored) this.notify(`+${restored} de vida`);
+        if (restored) {
+            this.notify(`+${restored} de vida`);
+            this.audio.play('pickup');
+        }
         this.notice.remaining = Math.max(0, this.notice.remaining - dt);
         this.updateObjective();
         this.updateBossHUD();
@@ -319,7 +341,7 @@ export class Game {
             enemy.update(dt, this.player.position, obstacles, this.groundHeightAt);
         }
         this.updateEnemySounds(dt);
-        if (this.boss && !this.boss.alive) this.audio.stopLoop('boss');
+        if (this.boss && !this.boss.alive) this.audio?.stopLoop?.('boss');
         applyContactDamage(this.player, this.enemies);
         this.updateHealthHUD();
         if (!this.player.alive) this.die();
@@ -378,7 +400,8 @@ export class Game {
         // Canteiro circular com três árvores: nasce perto da árvore central, sem sobrepor o tronco.
         this.spawnEnemies([{ type: 'cientista', x: -34, z: 3.2 }]);
         this.boss = this.enemies.find(enemy => enemy.name === 'O Cientista');
-        this.audio.playLoop('boss');
+        this.audio?.stopLoop?.('ambience');
+        this.audio?.playLoop?.('boss');
         this.notify('O Cientista apareceu. Derrote-o!', 5);
     }
 
@@ -434,7 +457,7 @@ export class Game {
         this.helmet.update(dt, this.player, { consumePress: () => pressed && target === this.helmet }, colliders);
         this.interactionTarget = target;
         if (pressed && target) {
-            if (target !== this.helmet) this.weaponPickups.collect(target);
+            if (target !== this.helmet && this.weaponPickups.collect(target)) this.audio.play('pickup');
             this.interactionTarget = null;
         }
     }

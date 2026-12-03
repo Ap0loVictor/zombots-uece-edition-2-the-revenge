@@ -1,7 +1,12 @@
 // Pools limitados permitem sobrepor tiros/golpes sem criar elementos a cada ação.
 // Falha de mídia/autoplay nunca interrompe a simulação.
 export class GameAudio {
-    constructor(createAudio = url => new Audio(url)) {
+    constructor(createAudio = (url, preload) => {
+        const audio = new Audio();
+        audio.preload = preload;
+        audio.src = url;
+        return audio;
+    }) {
         this.active = false;
         this.muted = false;
         this.pools = new Map();
@@ -14,13 +19,17 @@ export class GameAudio {
             ['soco', 2, 0.55, 'wav'], ['katana', 2, 0.45, 'wav'],
             ['zombie', 2, 0.22, 'webm'],
             ['boss', 1, 0.28, 'webm'],
+            ['pickup', 3, 0.42, 'wav'],
+            ['damage', 2, 0.5],
+            ['ambience', 1, 0.30, 'wav'],
         ]) {
             const pool = Array.from({ length: count }, () => {
-                const audio = createAudio(new URL(`../../assets/audio/${name}.${extension}`, import.meta.url).href);
-                audio.preload = 'auto';
+                const preload = name === 'ambience' ? 'none' : 'auto';
+                const audio = createAudio(new URL(`../../assets/audio/${name}.${extension}`, import.meta.url).href, preload);
+                audio.preload = preload;
                 audio.volume = volume;
                 this.baseVolumes.set(audio, volume);
-                audio.loop = name === 'boss';
+                audio.loop = name === 'boss' || name === 'ambience';
                 return audio;
             });
             this.pools.set(name, pool);
@@ -39,7 +48,8 @@ export class GameAudio {
     }
 
     playLoop(name) {
-        if (!this.active || this.muted) return;
+        // O ambiente também pode tocar no menu; as trilhas de combate exigem partida ativa.
+        if (this.muted || (!this.active && name !== 'ambience')) return;
         const audio = this.pools.get(name)?.[0];
         if (!audio || !audio.paused) return;
         try {
