@@ -19,10 +19,11 @@ export class HealthDrops {
         this.items = [];
     }
 
-    registerKills(enemies) {
+    registerKills(enemies, chance = this.rules.chance) {
         let dropped = 0;
+        const probability = Math.max(0, Math.min(1, chance));
         for (const enemy of enemies) {
-            if (Math.random() >= this.rules.chance) continue;
+            if (Math.random() >= probability) continue;
             this.items.push({ ...enemy.position });
             dropped++;
         }
