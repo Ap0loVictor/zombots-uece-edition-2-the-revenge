@@ -119,6 +119,7 @@ export class InputHandler {
         this.pressed.clear();
         this.mouse = { x: 0, y: 0 };
         this.wheel = 0;
+        this.lastWheel = -Infinity;
     }
 
     dispose() {

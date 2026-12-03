@@ -7,17 +7,20 @@ export class GameAudio {
         this.pools = new Map();
         this.baseVolumes = new Map(); // volume de cada elemento com o volume geral em 100%
         this.masterVolume = 1;
+        this.enemyVoiceCooldown = 0;
         for (const [name, count, volume, extension = 'mp3'] of [
             ['pistola', 4, 0.3], ['akm', 4, 0.3], ['escopeta', 4, 0.3],
             ['sniper', 4, 0.3],
             ['soco', 2, 0.55, 'wav'], ['katana', 2, 0.45, 'wav'],
+            ['zombie', 2, 0.22, 'webm'],
+            ['boss', 1, 0.28, 'webm'],
         ]) {
             const pool = Array.from({ length: count }, () => {
                 const audio = createAudio(new URL(`../../assets/audio/${name}.${extension}`, import.meta.url).href);
                 audio.preload = 'auto';
                 audio.volume = volume;
                 this.baseVolumes.set(audio, volume);
-                audio.loop = false;
+                audio.loop = name === 'boss';
                 return audio;
             });
             this.pools.set(name, pool);
@@ -33,6 +36,35 @@ export class GameAudio {
             audio.currentTime = 0;
             audio.play()?.catch(() => {});
         } catch { /* Mídia indisponível: mantém o jogo funcionando. */ }
+    }
+
+    playLoop(name) {
+        if (!this.active || this.muted) return;
+        const audio = this.pools.get(name)?.[0];
+        if (!audio || !audio.paused) return;
+        try {
+            audio.currentTime = 0;
+            audio.play()?.catch(() => {});
+        } catch { /* Falha de mídia não interrompe a partida. */ }
+    }
+
+    stopLoop(name) {
+        for (const audio of this.pools.get(name) ?? []) {
+            audio.pause();
+            audio.currentTime = 0;
+        }
+    }
+
+    update(dt) {
+        this.enemyVoiceCooldown = Math.max(0, this.enemyVoiceCooldown - dt);
+    }
+
+    playEnemyVoice(distance) {
+        if (!this.active || this.muted || distance > 22 || this.enemyVoiceCooldown > 0) return false;
+        this.play('zombie');
+        // Um único inimigo pode falar por vez; a pausa variável evita um ritmo mecânico.
+        this.enemyVoiceCooldown = 4 + Math.random() * 2;
+        return true;
     }
 
     setPlaying(active) {
@@ -53,6 +85,7 @@ export class GameAudio {
     }
 
     stop() {
+        this.enemyVoiceCooldown = 0;
         for (const pool of this.pools.values()) for (const audio of pool) {
             audio.pause();
             audio.currentTime = 0;

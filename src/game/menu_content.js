@@ -17,13 +17,13 @@ export const CONTROL_GROUPS = [
         title: 'Combate',
         controls: [
             { keys: [['Botão esquerdo']], action: 'Atirar ou golpear com o melee equipado (com a AKM, segure para disparar em rajada)' },
+            { keys: [['Scroll']], action: 'Alternar entre mãos, katana e armas de fogo recolhidas' },
             { keys: [['R']], action: 'Recarregar a arma (automático ao esvaziar o pente)' },
             { keys: [['1']], action: 'Equipar a pistola após recolher' },
             { keys: [['2']], action: 'Equipar a AKM após recolher' },
             { keys: [['3']], action: 'Equipar a escopeta após recolher' },
             { keys: [['4']], action: 'Equipar o sniper após recolher' },
-            { keys: [['Roda do mouse']], action: 'Trocar de arma: percorre o corpo a corpo e as armas recolhidas (opcional, além das teclas 1–4)' },
-            { keys: [['Q']], action: 'Alternar entre soco e katana (a katana só é liberada ao sair do NC2A)' },
+            { keys: [['Q']], action: 'Alternar entre soco e katana após coletá-la na saída do NC2A' },
             { keys: [['F']], action: 'Golpe corpo a corpo com o soco ou a katana selecionados' },
         ],
     },
@@ -38,7 +38,7 @@ export const CONTROL_GROUPS = [
 ];
 
 export const CONTROL_TIPS = [
-    'Você começa com as mãos e a katana. Use E para recolher armas pelo NC2A; a pistola está na sala do capacete.',
+    'Você começa com as mãos. Pegue a katana com E assim que sair do NC2A; as armas de fogo estão espalhadas pelo prédio.',
     'O jogo é escuro: encontre o capacete caído na sala e pegue-o para ter uma lanterna sobre a cabeça.',
     'Olhe para baixo para ver o corpo e as botas do personagem.',
     'Inimigos causam dano ao encostar. Enquanto seu personagem pisca, você tem proteção temporária para se afastar.',

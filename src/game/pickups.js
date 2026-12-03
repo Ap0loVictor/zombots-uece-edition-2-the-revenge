@@ -12,7 +12,7 @@ export function canReachPickup(player, position, colliders = []) {
 }
 
 export class WeaponPickups {
-    constructor(spots, weapons, groundHeight) {
+    constructor(spots, weapons, groundHeight, katanaSpot = null) {
         this.weapons = weapons;
         this.items = spots.map(spot => {
             const index = weapons.weapons.findIndex(weapon => weapon.id === spot.weapon);
@@ -20,18 +20,28 @@ export class WeaponPickups {
             return { index, yaw: spot.yaw ?? 0,
                 position: { x: spot.x, y: groundHeight(spot.x, spot.z, spot.y), z: spot.z } };
         });
+        this.katanaItem = katanaSpot ? { name: 'Katana', yaw: katanaSpot.yaw ?? 0,
+            position: { x: katanaSpot.x, y: groundHeight(katanaSpot.x, katanaSpot.z, katanaSpot.y), z: katanaSpot.z } } : null;
     }
 
     nearest(player, colliders) {
-        return this.items.filter(item => !this.weapons.weapons[item.index].owned && canReachPickup(player, item.position, colliders))
+        const available = this.items.filter(item => !this.weapons.weapons[item.index].owned &&
+            canReachPickup(player, item.position, colliders));
+        if (this.katanaItem && !this.weapons.melee.katanaOwned &&
+            canReachPickup(player, this.katanaItem.position, colliders)) available.push(this.katanaItem);
+        return available
             .sort((a, b) => pickupDistance(player, a.position) - pickupDistance(player, b.position))[0] ?? null;
     }
 
     collect(item) {
+        if (item === this.katanaItem) return this.weapons.collectKatana();
         return this.items.includes(item) && this.weapons.collect(item.index);
     }
 
     draw(programInfo, elapsed) {
+        if (this.katanaItem && !this.weapons.melee.katanaOwned) {
+            this.weapons.melee.view?.drawPickup(programInfo, this.katanaItem.position, this.katanaItem.yaw, elapsed);
+        }
         for (const item of this.items) {
             const weapon = this.weapons.weapons[item.index];
             if (weapon.owned) continue;

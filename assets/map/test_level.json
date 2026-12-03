@@ -12,6 +12,7 @@
     {"weapon": "sniper", "x": -9.7, "y": 3.55, "z": -28.95, "yaw": 0},
     {"weapon": "akm", "x": -15.0, "y": 0.15, "z": -38.0, "yaw": 0.6}
   ],
+  "katanaPickup": {"x": -5.8, "y": 0.15, "z": -31.75, "yaw": 0.5},
   "enemies": [
     {"type": "robo", "x": -9.9, "y": 3.55, "z": -22.3, "_name": "2º andar · Sala 011 LDI"},
     {"type": "zumbi", "x": -19.8, "y": 3.55, "z": -18.18, "_name": "2º andar · Sala 014"},

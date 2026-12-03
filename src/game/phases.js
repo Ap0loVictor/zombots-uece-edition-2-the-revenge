@@ -108,7 +108,7 @@ export const PHASE_TYPES = { clear: ClearBuildingPhase, waves: WavePhase };
 // Definição das fases, em ordem. As próximas fases entram aqui.
 export const STAGES = [
     { type: 'clear', id: 'nc2a', name: 'NC2A', building: 'NC2A', dropsAmmo: true },
-    { type: 'waves', id: 'campus', name: 'Campus', spawnGroup: 'campus', perType: 10, maxAlive: 8, unlocks: ['katana'],
+    { type: 'waves', id: 'campus', name: 'Campus', spawnGroup: 'campus', perType: 10, maxAlive: 8,
         interval: 2.5, minDistance: 16, dropsAmmo: true },
 ];
 

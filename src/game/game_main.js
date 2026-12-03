@@ -77,7 +77,7 @@ export class Game {
             OBJLoader.load(this.gl, new URL('../../assets/enemies/cientista/cientista.obj', import.meta.url)),
         ]);
         this.weapons = weapons;
-        this.weaponPickups = new WeaponPickups(level.weaponPickups, weapons, this.groundHeightAt);
+        this.weaponPickups = new WeaponPickups(level.weaponPickups, weapons, this.groundHeightAt, level.katanaPickup);
         // Projéteis brilham no escuro.
         this.weapons.bulletMesh.emissive = [1, 0.8, 0.35];
         this.enemyMeshes = { Zumbi: zombieMesh, 'Robô': robotMesh, Zombot: zombotMesh, 'O Cientista': scientistMesh };
@@ -146,6 +146,7 @@ export class Game {
 
     setPlaying(playing) {
         this.audio?.setPlaying(playing && !this.over);
+        if (playing && this.boss?.alive) this.audio?.playLoop('boss');
         if (!playing) this.weapons?.melee.cancel();
         if (this.over) {
             if (playing) this.input?.unlock();
@@ -283,6 +284,8 @@ export class Game {
 
     update(dt) {
         if (!this.player.alive) return;
+        this.audio.update(dt);
+        if (this.boss?.alive) this.audio.playLoop('boss');
         // Ambos os lados recebem os mesmos AABBs, portanto ninguém atravessa o outro.
         this.player.update(this.input, dt, [...this.level.colliders, ...this.enemies.map(enemy => enemy.collider)], this.groundHeightAt);
         if (this.input.consumePress('KeyM')) this.audio.toggleMute();
@@ -315,10 +318,26 @@ export class Game {
             ];
             enemy.update(dt, this.player.position, obstacles, this.groundHeightAt);
         }
+        this.updateEnemySounds(dt);
+        if (this.boss && !this.boss.alive) this.audio.stopLoop('boss');
         applyContactDamage(this.player, this.enemies);
         this.updateHealthHUD();
         if (!this.player.alive) this.die();
         else if (this.phases?.finished && !this.boss?.alive) this.win();
+    }
+
+    updateEnemySounds(dt) {
+        // O Cientista já está na lista principal e usa sua trilha própria enquanto vive.
+        const enemies = this.enemies.filter(enemy => enemy !== this.boss);
+        for (const enemy of enemies) {
+            enemy.voiceTimer ??= 3 + Math.random() * 7;
+            enemy.voiceTimer -= dt;
+            if (enemy.voiceTimer > 0) continue;
+            const distance = Math.hypot(enemy.position.x - this.player.position.x,
+                enemy.position.y - this.player.position.y, enemy.position.z - this.player.position.z);
+            this.audio.playEnemyVoice(distance);
+            enemy.voiceTimer = 7 + Math.random() * 10;
+        }
     }
 
     // Resumo mostrado nas telas de fim (ver end_screens.js).
@@ -359,6 +378,7 @@ export class Game {
         // Canteiro circular com três árvores: nasce perto da árvore central, sem sobrepor o tronco.
         this.spawnEnemies([{ type: 'cientista', x: -34, z: 3.2 }]);
         this.boss = this.enemies.find(enemy => enemy.name === 'O Cientista');
+        this.audio.playLoop('boss');
         this.notify('O Cientista apareceu. Derrote-o!', 5);
     }
 
@@ -426,7 +446,7 @@ export class Game {
         const helmet = this.helmet;
         let text = '';
         const target = this.interactionTarget;
-        if (target) text = target === helmet ? 'E · Pegar o capacete' : `E · Pegar ${this.weapons.weapons[target.index].name}`;
+        if (target) text = target === helmet ? 'E · Pegar o capacete' : `E · Pegar ${target.name ?? this.weapons.weapons[target.index].name}`;
         else if (this.notice.remaining > 0) text = this.notice.text;
         else if (helmet.state === 'floor') text = 'Algo brilha no chão da sala…';
         else if (helmet.sincePickup < 3.5) text = 'Lanterna do capacete ligada';
