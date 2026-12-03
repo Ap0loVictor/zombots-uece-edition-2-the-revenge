@@ -47,7 +47,7 @@ test('áudio respeita pausa, mute, retomada e descarte', () => {
 
 test('sons configurados são carregados e entrar não reproduz áudio', () => {
     const { audio, elements } = setup();
-    assert.deepEqual([...audio.pools.keys()], ['pistola', 'akm', 'escopeta', 'sniper', 'soco', 'katana', 'zombie', 'boss']);
+    assert.deepEqual([...audio.pools.keys()], ['pistola', 'akm', 'escopeta', 'sniper', 'soco', 'katana', 'zombie', 'boss', 'pickup', 'damage', 'ambience']);
     audio.setPlaying(true);
     assert.ok(elements.every(e => e.plays === 0));
 });

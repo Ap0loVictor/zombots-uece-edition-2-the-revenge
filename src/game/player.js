@@ -13,6 +13,7 @@ export class Player {
         this.mesh = mesh;
         this.maxHealth = MAX_HEALTH;
         this.health = this.maxHealth;
+        this.onDamage = () => {};
         this.invulnerabilityRemaining = 0;
         this.camera = new FPSCamera();
         this.camera.yaw = spawn.yaw ?? 0;
@@ -43,6 +44,7 @@ export class Player {
         if (!this.alive || this.invulnerable || !Number.isFinite(damage) || damage <= 0) return false;
         this.health = Math.max(0, this.health - damage);
         this.invulnerabilityRemaining = this.alive ? INVULNERABILITY_DURATION : 0;
+        this.onDamage();
         return true;
     }
 
