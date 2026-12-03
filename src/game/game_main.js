@@ -306,14 +306,21 @@ export class Game {
         if (this.input.consumePress('KeyM')) this.audio.toggleMute();
         this.updateInteractions(dt);
         this.updatePrompt();
-        this.weapons.update(dt, this.input, this.player.camera, { enemies: this.enemies, colliders: this.level.colliders });
+        this.weapons.update(dt, this.input, this.player.camera, {
+            enemies: this.enemies,
+            colliders: this.level.colliders,
+            katanaDamage: getDifficulty(this.difficulty).katanaDamage,
+        });
         // Mortos deixam de desenhar, perseguir, causar dano e bloquear a movimentação.
         const defeated = this.enemies.filter(enemy => !enemy.alive);
         this.enemies = this.enemies.filter(enemy => enemy.alive);
         this.run.time += dt;
         this.run.kills += defeated.length;
-        if (defeated.length && this.phases?.current?.dropsAmmo) this.ammoDrops?.registerKills(defeated);
-        if (defeated.length) this.healthDrops?.registerKills(defeated);
+        const difficulty = getDifficulty(this.difficulty);
+        if (defeated.length && this.phases?.current?.dropsAmmo) {
+            this.ammoDrops?.registerKills(defeated, difficulty.ammoDropChance);
+        }
+        if (defeated.length) this.healthDrops?.registerKills(defeated, difficulty.healthDropChance);
         this.phases?.update(dt);
         if (this.phases?.finished && !this.bossSpawned) this.spawnBoss();
         const ammoCollected = this.ammoDrops?.update(this.player, this.weapons) ?? 0;

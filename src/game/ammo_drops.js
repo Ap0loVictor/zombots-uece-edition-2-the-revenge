@@ -24,9 +24,19 @@ export class AmmoDrops {
         this.items = [];
     }
 
-    // Conta as mortes e solta um pente onde morreu o inimigo que completa cada grupo de N.
-    registerKills(enemies) {
+    // Com chance definida, sorteia por morte; sem ela, mantém o modo antigo de 1 pente a cada N mortes.
+    registerKills(enemies, chance = undefined) {
         let dropped = 0;
+        if (Number.isFinite(chance)) {
+            const probability = Math.max(0, Math.min(1, chance));
+            for (const enemy of enemies) {
+                if (Math.random() < probability) {
+                    this.drop(enemy.position);
+                    dropped++;
+                }
+            }
+            return dropped;
+        }
         for (const enemy of enemies) {
             this.kills++;
             if (this.kills % this.rules.killsPerDrop === 0) {

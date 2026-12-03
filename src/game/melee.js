@@ -30,16 +30,19 @@ export class MeleeSystem {
         this.onSwing(this.equipped);
     }
 
-    update(dt, camera, { enemies = [], colliders = [] } = {}) {
+    update(dt, camera, { enemies = [], colliders = [], katanaDamage } = {}) {
         if (!this.attack) return;
         const previous = this.attack.elapsed;
         this.attack.elapsed += dt;
         const weapon = MELEE_DEFINITIONS[this.attack.index];
+        const damage = weapon.name === 'Katana' && Number.isFinite(katanaDamage)
+            ? Math.max(0, katanaDamage)
+            : weapon.damage;
         // Interseção de intervalos também captura um frame que atravessa toda a janela do golpe.
         if (camera && dt > 0 && previous <= weapon.hitEnd && this.attack.elapsed >= weapon.hitStart) {
             for (const enemy of meleeHits(camera, weapon, enemies, colliders)) {
                 if (this.attack.hitTargets.has(enemy)) continue;
-                enemy.takeDamage(weapon.damage);
+                enemy.takeDamage(damage);
                 this.attack.hitTargets.add(enemy);
             }
         }
