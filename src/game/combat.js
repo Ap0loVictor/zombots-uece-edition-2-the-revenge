@@ -1,7 +1,7 @@
 import { segmentAABB, touchesAABB } from '../engine/collision.js';
 
 export const MAX_HEALTH = 100;
-export const CONTACT_DAMAGE = 15;
+export const CONTACT_DAMAGE = 10;
 export const INVULNERABILITY_DURATION = 1.2;
 
 // Paredes ganham empates; uma bala só atinge o primeiro corpo sólido.

@@ -26,10 +26,12 @@ export class Level {
         this.spawn = data.spawn;
         this.helmet = data.helmet ?? { x: data.spawn.x, z: data.spawn.z - 2, yaw: 0 };
         this.weaponPickups = data.weaponPickups ?? [];
+        this.katanaPickup = data.katanaPickup ?? null;
         this.enemySpawns = data.enemies ?? [];
         this.spawnPoints = data.spawnPoints ?? {};   // grupos de pontos de nascimento: { grupo: [{ x, z, y? }] }
         this.buildingRects = Object.fromEntries((data.buildings ?? []).map(b => [b._name, Level.normalizeRect(b.rect)]));
         this.locks = [];      // portas trancadas: { item, collider }; some tudo com unlockDoors()
+        this.allLocks = [];   // todas as portas trancadas do mapa; lockDoors() as recoloca (novo jogo)
         this.materials = data.materials ?? {};
         const { width, depth, wallHeight: height, wallThickness: thickness } = data;
 
@@ -43,6 +45,7 @@ export class Level {
 
         this.items = [];      // tudo que é desenhado: { mesh, matrix, color, emissive? }
         this.surfaces = [];   // superfícies que contam para a altura do chão
+        this.steps = [];      // superfícies de material "solidBelow" (degraus): { rect, base, height }
         this.colliders = [];
 
         // As faces internas das paredes coincidem com os limites do chão.
@@ -65,6 +68,7 @@ export class Level {
         for (const building of data.buildings ?? []) this.addBuilding(building);
         for (const obstacle of data.obstacles ?? []) this.addObstacle(obstacle);
         (data.trees ?? []).forEach((tree, index) => this.addTree(tree, index));
+        this.addStairSideWalls();
     }
 
     // ---------- construção ----------
@@ -99,6 +103,7 @@ export class Level {
             const r = Level.normalizeRect(data.rect);
             surface = { height, contains: (x, z) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 };
             this.addBox((r.x0 + r.x1) / 2, base, (r.z0 + r.z1) / 2, r.x1 - r.x0, height - base, r.z1 - r.z0, color);
+            if (material.solidBelow) this.steps.push({ rect: r, base, height });
         } else if (data.circle) {
             const [cx, cz, radius] = data.circle;
             surface = { height, contains: (x, z) => (x - cx) ** 2 + (z - cz) ** 2 <= radius * radius };
@@ -111,6 +116,40 @@ export class Level {
         }
         // Faixas pintadas e telhados não contam como chão onde se anda.
         if (!decal) this.surfaces.push(surface);
+    }
+
+    // Os degraus são só altura de chão + uma caixa visual: sem colisor, quem está no chão entra de lado
+    // "dentro" da escada (por baixo dos degraus) e pode atacar quem sobe ou desce. Para fechar isso, cada
+    // degrau ganha uma parede lateral invisível, FORA da faixa por onde se sobe, do chão até o topo do degrau.
+    // Quem está no chão não passa; quem já está no degrau (ou no 2º andar) passa por cima. A frente do
+    // primeiro degrau e o fim do último ficam abertos (entrada e saída da escada).
+    addStairSideWalls(thickness = 0.12) {
+        const MARGIN = 0.002;   // o pé de quem está no degrau não encosta no topo da parede
+        for (const step of this.steps) {
+            const runAlongX = this.steps.some(other => other !== step && Level.rectsShareEdge(other.rect, step.rect) &&
+                (Math.abs(other.rect.x1 - step.rect.x0) <= 1e-6 || Math.abs(step.rect.x1 - other.rect.x0) <= 1e-6));
+            const runAlongZ = !runAlongX && this.steps.some(other => other !== step && Level.rectsShareEdge(other.rect, step.rect));
+            if (!runAlongX && !runAlongZ) continue;   // degrau isolado: não há lado a proteger
+            const r = step.rect, top = step.height - MARGIN;
+            if (top <= step.base) continue;
+            const sides = runAlongX
+                ? [{ x0: r.x0, x1: r.x1, z0: r.z0 - thickness, z1: r.z0 }, { x0: r.x0, x1: r.x1, z0: r.z1, z1: r.z1 + thickness }]
+                : [{ x0: r.x0 - thickness, x1: r.x0, z0: r.z0, z1: r.z1 }, { x0: r.x1, x1: r.x1 + thickness, z0: r.z0, z1: r.z1 }];
+            for (const side of sides) {
+                this.colliders.push(createAABB(
+                    { x: (side.x0 + side.x1) / 2, y: (step.base + top) / 2, z: (side.z0 + side.z1) / 2 },
+                    { x: (side.x1 - side.x0) / 2, y: (top - step.base) / 2, z: (side.z1 - side.z0) / 2 }));
+            }
+        }
+    }
+
+    // Retângulos que se encostam por uma aresta (com trecho em comum maior que zero).
+    static rectsShareEdge(a, b, tolerance = 1e-6) {
+        const overlapX = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > tolerance;
+        const overlapZ = Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > tolerance;
+        const touchX = Math.abs(a.x1 - b.x0) <= tolerance || Math.abs(b.x1 - a.x0) <= tolerance;
+        const touchZ = Math.abs(a.z1 - b.z0) <= tolerance || Math.abs(b.z1 - a.z0) <= tolerance;
+        return (touchX && overlapZ) || (touchZ && overlapX);
     }
 
     // collide: false → só aparece (ex.: folha de porta aberta); visible: false → só colide.
@@ -187,8 +226,10 @@ export class Level {
             piece(s0, s1, doorBase + doorHeight, base + height - doorBase - doorHeight, color); // verga
             if (door.state === 'locked') {
                 // Porta trancada: painel colorido que bloqueia o vão até unlockDoors().
-                this.locks.push(piece(s0, s1, doorBase, doorHeight, door.color ?? LOCKED_DOOR_COLOR, true,
-                    thickness * 0.6, 0, LOCKED_DOOR_EMISSIVE));
+                const lock = piece(s0, s1, doorBase, doorHeight, door.color ?? LOCKED_DOOR_COLOR, true,
+                    thickness * 0.6, 0, LOCKED_DOOR_EMISSIVE);
+                this.locks.push(lock);
+                this.allLocks.push(lock);
             } else if (door.state === 'closed') {
                 piece(s0, s1, doorBase, doorHeight, woodColor, true, thickness * 0.6);    // folha fechada
             } else if (door.leaf !== false) {
@@ -215,6 +256,19 @@ export class Level {
         }
         this.locks = [];
         return opened;
+    }
+
+    // Recoloca (visual e colisor) as portas abertas por unlockDoors(). Devolve quantas foram trancadas.
+    lockDoors() {
+        let closed = 0;
+        for (const lock of this.allLocks) {
+            if (this.locks.includes(lock)) continue;
+            if (lock.item) this.items.push(lock.item);
+            if (lock.collider) this.colliders.push(lock.collider);
+            this.locks.push(lock);
+            closed++;
+        }
+        return closed;
     }
 
     // Retângulo menos um retângulo interno: devolve até 4 peças.

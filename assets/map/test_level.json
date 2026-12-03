@@ -12,6 +12,7 @@
     {"weapon": "sniper", "x": -9.7, "y": 3.55, "z": -28.95, "yaw": 0},
     {"weapon": "akm", "x": -15.0, "y": 0.15, "z": -38.0, "yaw": 0.6}
   ],
+  "katanaPickup": {"x": -5.8, "y": 0.15, "z": -31.75, "yaw": 0.5},
   "enemies": [
     {"type": "robo", "x": -9.9, "y": 3.55, "z": -22.3, "_name": "2º andar · Sala 011 LDI"},
     {"type": "zumbi", "x": -19.8, "y": 3.55, "z": -18.18, "_name": "2º andar · Sala 014"},
@@ -53,7 +54,7 @@
     "white": {"color": [0.95, 0.95, 0.95, 1], "height": 0.045, "decal": true},
     "sand": {"color": [0.85, 0.76, 0.55, 1], "height": 0.02},
     "platform": {"color": [0.6, 0.6, 0.58, 1], "height": 0.3},
-    "stair": {"color": [0.72, 0.71, 0.68, 1], "height": 0.15}
+    "stair": {"color": [0.72, 0.71, 0.68, 1], "height": 0.15, "solidBelow": true}
   },
   "surfaces": [
     {"_name": "Via sul (da rotatória)", "material": "asphalt", "rect": [-40, 0, -28, 50]},

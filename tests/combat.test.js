@@ -204,6 +204,8 @@ const game = () => {
     g.weaponPickups = { nearest: () => null };
     g.helmet = { update() {}, canPickup: () => false }; g.audio = { setPlaying() {}, muted: false };
     g.input = { ...controls(), unlock: () => g.setPlaying(false) };
+    g.endScreens = { shown: [], showDeath(summary) { this.shown.push(['death', summary]); },
+        showVictory(summary) { this.shown.push(['victory', summary]); }, hide() {} };
     g.state = 'playing';
     return g;
 };
@@ -220,9 +222,12 @@ test('loop remove inimigos mortos antes do contato; morte pausa combate e bloque
     g.update(0.05);
     assert.equal(g.player.health, 0);
     assert.equal(g.state, 'dead');
-    assert.equal(g.ui.overlay.hidden, false);
-    assert.equal(g.ui.restart.hidden, false);
-    assert.equal(g.ui.restart.focused, true);
+    assert.equal(g.endScreens.shown.length, 1);
+    const [screen, summary] = g.endScreens.shown[0];
+    assert.equal(screen, 'death');
+    assert.equal(summary.kills, 1);
+    assert.ok(Math.abs(summary.time - 0.1) < 1e-9);
+    assert.equal(g.ui.hud.hidden, true);
     assert.equal(g.ui.damageFlash.hidden, true);
     assert.equal(g.ui.crosshair.hidden, true);
     assert.equal(g.ui.healthCount.textContent, '0 / 100');
@@ -246,4 +251,19 @@ test('HUD reflete vida e proteção, oculta efeitos na pausa e preserva o relóg
     g.setPlaying(true);
     assert.equal(g.ui.health.hidden, false);
     assert.equal(g.player.invulnerabilityRemaining, remaining);
+});
+
+test('concluir todas as fases encerra a partida com a tela de vitória', () => {
+    const g = game();
+    g.phases = { finished: true, index: 2, phases: [{ name: 'NC2A' }, { name: 'Campus' }], current: null,
+        update() {}, objective: () => 'Todas as fases concluídas' };
+    g.update(0.05);
+    assert.equal(g.state, 'won');
+    const [screen, summary] = g.endScreens.shown[0];
+    assert.equal(screen, 'victory');
+    assert.deepEqual({ phase: summary.phase, phases: summary.phases, phaseName: summary.phaseName },
+        { phase: 2, phases: 2, phaseName: 'Campus' });
+    assert.equal(g.ui.hud.hidden, true);
+    g.setPlaying(true);   // capturar o mouse de novo não retoma uma partida vencida
+    assert.equal(g.state, 'won');
 });

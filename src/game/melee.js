@@ -3,7 +3,7 @@ import { meleeHits } from './combat.js';
 export const MELEE_DEFINITIONS = [
     { name: 'Soco', sound: 'soco', duration: 0.38, damage: 35, range: 1.3,
         halfAngle: Math.PI / 6, hitStart: 0.10, hitEnd: 0.18 },
-    { name: 'Katana', sound: 'katana', duration: 0.62, damage: 60, range: 2.1,
+    { name: 'Katana', sound: 'katana', duration: 0.62, damage: 100, range: 2.1,
         halfAngle: Math.PI / 3, hitStart: 0.16, hitEnd: 0.30 },
 ];
 
@@ -11,6 +11,7 @@ export class MeleeSystem {
     constructor(view = null) {
         this.view = view;
         this.selected = 0;
+        this.katanaOwned = false;
         this.attack = null;
         this.onSwing = () => {};
     }
@@ -46,6 +47,13 @@ export class MeleeSystem {
     }
 
     cancel() { this.attack = null; }
+
+    // Novo jogo: volta ao soco, sem golpe em andamento.
+    reset() {
+        this.cancel();
+        this.selected = 0;
+        this.katanaOwned = false;
+    }
 
     draw(programInfo) {
         const index = this.attack?.index ?? this.selected;

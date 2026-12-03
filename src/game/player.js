@@ -3,18 +3,23 @@ import { FPSCamera } from '../engine/camera.js';
 import { createAABB, moveAABB } from '../engine/collision.js';
 import { MAX_HEALTH, INVULNERABILITY_DURATION } from './combat.js';
 
+// Velocidades do jogador (m/s). Os inimigos usam estes valores como referência (ver ENEMY_TYPES em enemy.js).
+export const WALK_SPEED = 3;
+export const RUN_SPEED = 5.5;
+
 export class Player {
     constructor(spawn, mesh) {
         this.position = { x: spawn.x, y: spawn.y, z: spawn.z };
         this.mesh = mesh;
         this.maxHealth = MAX_HEALTH;
         this.health = this.maxHealth;
+        this.onDamage = () => {};
         this.invulnerabilityRemaining = 0;
         this.camera = new FPSCamera();
         this.camera.yaw = spawn.yaw ?? 0;
         this.eyeHeight = 1.6;
-        this.walkSpeed = 3;
-        this.runSpeed = 5.5;
+        this.walkSpeed = WALK_SPEED;
+        this.runSpeed = RUN_SPEED;
         this.maxStep = 0.5;       // maior degrau que dá para subir (meio-fio ≈ 0,12; degrau de escada ≈ 0,28)
         this.stepSmoothing = 30;  // quão rápido o corpo acompanha o desnível (1/s)
         this.verticalVelocity = 0;
@@ -39,7 +44,15 @@ export class Player {
         if (!this.alive || this.invulnerable || !Number.isFinite(damage) || damage <= 0) return false;
         this.health = Math.max(0, this.health - damage);
         this.invulnerabilityRemaining = this.alive ? INVULNERABILITY_DURATION : 0;
+        this.onDamage();
         return true;
+    }
+
+    heal(amount) {
+        if (!this.alive || !Number.isFinite(amount) || amount <= 0) return 0;
+        const restored = Math.min(amount, this.maxHealth - this.health);
+        this.health += restored;
+        return restored;
     }
 
     // groundHeightAt(x, z, y) devolve a altura do chão no ponto para quem está na altura y.

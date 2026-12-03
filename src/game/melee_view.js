@@ -85,6 +85,20 @@ export class MeleeView {
         this.blade.draw(programInfo);
     }
 
+    drawPickup(programInfo, position, yaw, elapsed) {
+        const pose = Matrix4.multiply(Matrix4.translation(position.x, position.y + 0.05 + Math.sin(elapsed * 2) * 0.04, position.z),
+            Matrix4.multiply(Matrix4.rotationY(yaw + elapsed * 0.55), Matrix4.scaling(0.52, 0.52, 0.52)));
+        const previousMatrix = this.blade.modelMatrix;
+        const previousEmissive = this.blade.emissive;
+        this.part(programInfo, pose, [0, 0.12, 0], [0.07, 0.26, 0.07], COLORS.glove);
+        this.part(programInfo, pose, [0, 0.27, 0], [0.22, 0.035, 0.13], COLORS.gold);
+        this.blade.modelMatrix = pose;
+        this.blade.emissive = [0.12, 0.14, 0.16];
+        this.blade.draw(programInfo);
+        this.blade.modelMatrix = previousMatrix;
+        this.blade.emissive = previousEmissive;
+    }
+
     dispose() {
         this.box.dispose();
         this.blade.dispose();

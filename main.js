@@ -16,6 +16,9 @@ const game = new Game(document.getElementById('game-canvas'), {
     ammoProgress: document.getElementById('ammo-progress'),
     prompt: document.getElementById('prompt'),
     objective: document.getElementById('objective'),
+    bossHealth: document.getElementById('boss-health'),
+    bossHealthCount: document.getElementById('boss-health-count'),
+    bossHealthBar: document.getElementById('boss-health-bar'),
     ammoReserve: document.getElementById('ammo-reserve'),
     ammoHint: document.getElementById('ammo-hint'),
     health: document.getElementById('health'),
@@ -23,7 +26,8 @@ const game = new Game(document.getElementById('game-canvas'), {
     healthBar: document.getElementById('health-bar'),
     healthHint: document.getElementById('health-hint'),
     damageFlash: document.getElementById('damage-flash'),
-    restart: document.getElementById('restart'),
+    deathScreen: document.getElementById('death-screen'),
+    victoryScreen: document.getElementById('victory-screen'),
 });
 
 game.init().catch(error => game.fail(error));

@@ -26,7 +26,7 @@ export const WEAPON_DEFINITIONS = [
             { side: -1, point: [2.60, .65, 1.45], roll: -1.25 }],
         muzzle: [13.861917, 1.788772, 1.764079] },
     { id: 'sniper', name: 'Sniper', file: 'armasniper.obj', key: 'Digit4', sound: 'sniper',
-        magazineSize: 5, reloadDuration: 2.8, shotInterval: 1.2, damage: 120,
+        magazineSize: 5, reloadDuration: 2.8, shotInterval: 1.2, damage: 160,
         offset: [0.16, -0.32, -0.82], scale: 0.05, yaw: Math.PI / 2,
         grips: [{ side: 1, point: [-3.15, -.10, 1.85], pitch: -.25 },
             { side: -1, point: [2.65, .45, 1.45], roll: -1.25 }],
@@ -111,12 +111,57 @@ export class WeaponSystem {
         }
     }
 
+    cycle(direction) {
+        const owned = this.weapons.map((weapon, index) => weapon.owned ? index : -1).filter(index => index >= 0);
+        if (!direction) return false;
+        // A katana só entra no ciclo depois de coletada; mãos ficam disponíveis desde o início.
+        const slots = [{ type: 'melee', index: 0 }];
+        if (this.melee.katanaOwned) slots.push({ type: 'melee', index: 1 });
+        slots.push(...owned.map(index => ({ type: 'gun', index })));
+        const current = this.meleeEquipped
+            ? Math.max(0, slots.findIndex(slot => slot.type === 'melee' && slot.index === this.melee.selected))
+            : Math.max(0, slots.findIndex(slot => slot.type === 'gun' && slot.index === this.selected));
+        const step = Math.sign(direction);
+        const next = (current + step + slots.length) % slots.length;
+        const slot = slots[next];
+        if (slot.type === 'melee') {
+            this.melee.selected = slot.index;
+            this.meleeEquipped = true;
+        } else {
+            this.select(slot.index);
+        }
+        return true;
+    }
+
+    collectKatana() {
+        if (this.melee.katanaOwned) return false;
+        this.melee.katanaOwned = true;
+        this.melee.selected = 1;
+        this.meleeEquipped = true;
+        return true;
+    }
+
     collect(index) {
         const weapon = this.weapons[index];
         if (!Number.isInteger(index) || !weapon || weapon.owned) return false;
         weapon.owned = true;
         this.select(index);
         return true;
+    }
+
+    // Novo jogo: nenhuma arma recolhida, pentes cheios, sem projéteis no ar e com o melee equipado.
+    reset(magazines = this.magazines) {
+        for (const weapon of this.weapons) {
+            weapon.owned = false;
+            weapon.ammo = weapon.magazineSize;
+            weapon.cooldown = 0;
+        }
+        this.selected = 0;
+        this.meleeEquipped = true;
+        this.reloadRemaining = 0;
+        this.projectiles = [];
+        this.magazines = magazines;
+        this.melee.reset();
     }
 
     addMagazines(count = 1) {
@@ -201,12 +246,15 @@ export class WeaponSystem {
         }
         this.melee.update(dt, camera, combat);
         this.updateProjectiles(dt, combat);
+        if (input.consumePress('WheelDown')) this.cycle(1);
+        if (input.consumePress('WheelUp')) this.cycle(-1);
         this.weapons.forEach((weapon, index) => {
             if (input.consumePress(weapon.key)) this.select(index);
         });
         if (input.consumePress('KeyQ')) {
             this.reloadRemaining = 0;
-            this.melee.cycle();
+            if (this.melee.katanaOwned) this.melee.cycle();
+            else this.melee.selected = 0;
             this.meleeEquipped = true;
         }
         if (input.consumePress('KeyF')) {

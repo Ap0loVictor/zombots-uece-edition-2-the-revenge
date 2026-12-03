@@ -45,9 +45,9 @@ test('áudio respeita pausa, mute, retomada e descarte', () => {
     assert.equal(audio.pools.size, 0);
 });
 
-test('somente sons de armas são carregados e entrar não reproduz áudio', () => {
+test('sons configurados são carregados e entrar não reproduz áudio', () => {
     const { audio, elements } = setup();
-    assert.deepEqual([...audio.pools.keys()], ['pistola', 'akm', 'escopeta', 'sniper', 'soco', 'katana']);
+    assert.deepEqual([...audio.pools.keys()], ['pistola', 'akm', 'escopeta', 'sniper', 'soco', 'katana', 'zombie', 'boss', 'pickup', 'damage', 'ambience']);
     audio.setPlaying(true);
     assert.ok(elements.every(e => e.plays === 0));
 });
