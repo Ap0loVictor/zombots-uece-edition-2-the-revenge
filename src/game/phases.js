@@ -118,7 +118,9 @@ export class PhaseManager {
         this.phases = definitions.map(definition => {
             const Phase = PHASE_TYPES[definition.type];
             if (!Phase) throw new Error(`Tipo de fase desconhecido: ${definition.type}`);
-            return new Phase(definition);
+            const phase = new Phase(definition);
+            phase.unlocks = definition.unlocks ?? [];   // o que esta fase libera ao começar (ver Game.grantUnlock)
+            return phase;
         });
         this.index = -1;
         this.finished = false;
@@ -141,6 +143,7 @@ export class PhaseManager {
             return;
         }
         this.current.enter(this.game);
+        for (const id of this.current.unlocks ?? []) this.game.grantUnlock?.(id);
     }
 
     update(dt) {

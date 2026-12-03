@@ -11,6 +11,7 @@ export class MeleeSystem {
     constructor(view = null) {
         this.view = view;
         this.selected = 0;
+        this.katanaOwned = false;
         this.attack = null;
         this.onSwing = () => {};
     }
@@ -51,6 +52,7 @@ export class MeleeSystem {
     reset() {
         this.cancel();
         this.selected = 0;
+        this.katanaOwned = false;
     }
 
     draw(programInfo) {

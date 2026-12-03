@@ -111,6 +111,36 @@ export class WeaponSystem {
         }
     }
 
+    cycle(direction) {
+        const owned = this.weapons.map((weapon, index) => weapon.owned ? index : -1).filter(index => index >= 0);
+        if (!direction) return false;
+        // A katana só entra no ciclo depois de coletada; mãos ficam disponíveis desde o início.
+        const slots = [{ type: 'melee', index: 0 }];
+        if (this.melee.katanaOwned) slots.push({ type: 'melee', index: 1 });
+        slots.push(...owned.map(index => ({ type: 'gun', index })));
+        const current = this.meleeEquipped
+            ? Math.max(0, slots.findIndex(slot => slot.type === 'melee' && slot.index === this.melee.selected))
+            : Math.max(0, slots.findIndex(slot => slot.type === 'gun' && slot.index === this.selected));
+        const step = Math.sign(direction);
+        const next = (current + step + slots.length) % slots.length;
+        const slot = slots[next];
+        if (slot.type === 'melee') {
+            this.melee.selected = slot.index;
+            this.meleeEquipped = true;
+        } else {
+            this.select(slot.index);
+        }
+        return true;
+    }
+
+    collectKatana() {
+        if (this.melee.katanaOwned) return false;
+        this.melee.katanaOwned = true;
+        this.melee.selected = 1;
+        this.meleeEquipped = true;
+        return true;
+    }
+
     collect(index) {
         const weapon = this.weapons[index];
         if (!Number.isInteger(index) || !weapon || weapon.owned) return false;
@@ -216,12 +246,15 @@ export class WeaponSystem {
         }
         this.melee.update(dt, camera, combat);
         this.updateProjectiles(dt, combat);
+        if (input.consumePress('WheelDown')) this.cycle(1);
+        if (input.consumePress('WheelUp')) this.cycle(-1);
         this.weapons.forEach((weapon, index) => {
             if (input.consumePress(weapon.key)) this.select(index);
         });
         if (input.consumePress('KeyQ')) {
             this.reloadRemaining = 0;
-            this.melee.cycle();
+            if (this.melee.katanaOwned) this.melee.cycle();
+            else this.melee.selected = 0;
             this.meleeEquipped = true;
         }
         if (input.consumePress('KeyF')) {
